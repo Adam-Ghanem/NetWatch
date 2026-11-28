@@ -168,6 +168,7 @@ def test_claude_redirect_is_rejected_without_following_location():
         )
     assert caught.value.code == "provider_redirect_blocked"
 
+
 @pytest.mark.parametrize("malformed", [None, [], "not-an-object", 7, True, 1.5])
 def test_claude_non_object_provider_response_fails_closed(malformed):
     with pytest.raises(AIProviderError) as caught:
