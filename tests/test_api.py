@@ -1382,3 +1382,116 @@ def test_anthropic_without_key_never_uses_openai_fallback(monkeypatch, tmp_path)
     assert status.json()["available"] is False
     assert brief.status_code == 503
     assert local.status_code == 200
+
+
+@pytest.mark.parametrize(
+    ("path", "payload", "handler"),
+    [
+        ("/api/scan/network", {"cidr": "192.168.1.0/30"}, "scan_network"),
+        ("/api/scan/host", {"ip": "192.168.1.1"}, "profile_host"),
+        ("/api/traffic/capture", {"interface": "eth0"}, "capture_traffic"),
+        (
+            "/api/scan-policies",
+            {"name": "Strict authorization policy", "cidr": "192.168.90.0/30"},
+            "create_scan_policy",
+        ),
+    ],
+)
+@pytest.mark.parametrize("authorization", [1, 0, "true", "false", "yes", "on"])
+def test_sensitive_operations_require_literal_json_authorization_boolean(
+    monkeypatch, tmp_path, path, payload, handler, authorization
+):
+    def unexpected_operation(*_args, **_kwargs):
+        pytest.fail(f"{handler} must not run without a literal JSON boolean")
+
+    monkeypatch.setattr(api, handler, unexpected_operation)
+    with _client(monkeypatch, tmp_path) as client:
+        response = client.post(
+            path,
+            headers=API_HEADERS,
+            json={**payload, "authorized": authorization},
+        )
+
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize("authorization", [1, 0, "true", "false", "yes", "on"])
+def test_manual_policy_run_requires_literal_json_authorization_boolean(
+    monkeypatch, tmp_path, authorization
+):
+    with _client(monkeypatch, tmp_path) as client:
+        created = client.post(
+            "/api/scan-policies",
+            headers=API_HEADERS,
+            json={
+                "name": "Strict manual run policy",
+                "cidr": "192.168.91.0/30",
+                "authorized": True,
+            },
+        )
+        assert created.status_code == 200
+
+        def unexpected_scan(*_args, **_kwargs):
+            pytest.fail("A policy scan must not start without a literal JSON boolean")
+
+        monkeypatch.setattr(api, "scan_network", unexpected_scan)
+        response = client.post(
+            f"/api/scan-policies/{created.json()['policy']['id']}/run",
+            headers=API_HEADERS,
+            json={"authorized": authorization},
+        )
+
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/api/traffic/offline/analyze",
+        "/api/traffic/offline/export.json",
+        "/api/traffic/offline/observability.json",
+    ],
+)
+@pytest.mark.parametrize("authorization", ["1", "0", "yes", "no", "on", "off", "True", "FALSE", ""])
+def test_offline_capture_requires_canonical_authorization_query_value(
+    monkeypatch, tmp_path, path, authorization
+):
+    async def unexpected_read(_request):
+        pytest.fail("Offline capture bytes must not be read for a non-canonical authorization value")
+
+    monkeypatch.setattr(api, "_read_bounded_capture_upload", unexpected_read)
+    with _client(monkeypatch, tmp_path) as client:
+        response = client.post(
+            f"{path}?authorized={authorization}",
+            headers=API_HEADERS,
+            content=b"synthetic capture",
+        )
+
+    assert response.status_code == 422
+
+
+def test_offline_capture_accepts_literal_true_authorization_query(monkeypatch, tmp_path):
+    async def read_synthetic_capture(_request):
+        return b"synthetic capture"
+
+    monkeypatch.setattr(api, "_read_bounded_capture_upload", read_synthetic_capture)
+    monkeypatch.setattr(
+        api,
+        "analyze_capture_bytes",
+        lambda *_args, **_kwargs: {
+            "source": "synthetic",
+            "captured_packets": 1,
+            "flow_count": 0,
+        },
+    )
+    monkeypatch.setattr(api, "record_audit_event", lambda *_args, **_kwargs: None)
+
+    with _client(monkeypatch, tmp_path) as client:
+        response = client.post(
+            "/api/traffic/offline/analyze?authorized=true",
+            headers=API_HEADERS,
+            content=b"synthetic capture",
+        )
+
+    assert response.status_code == 200
+    assert response.json()["source"] == "synthetic"
