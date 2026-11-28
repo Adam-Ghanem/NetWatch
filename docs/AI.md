@@ -48,7 +48,9 @@ closed. Existing OpenAI installations continue to use OpenAI by default.
   aggregated, de-identified operational snapshot (no raw IP, CIDR, hostname,
   owner, notes or packet content).
 - Both use structured JSON output and server-side Pydantic validation. Invalid,
-  refused, incomplete or oversized responses fail closed.
+  refused, incomplete or oversized responses fail closed. Malformed nested response
+  containers become a generic provider error, while non-finite usage counters are
+  ignored rather than interrupting local advisory analysis.
 - No provider has network scan, shell or remediation tools.
 - The app enforces rate/concurrency/time limits, daily AI budgets and
   provider/model-specific caching. Configure spend/rate caps at the provider.
