@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from threading import Thread
 from pathlib import Path
+from threading import Thread
 
 import pytest
 
@@ -156,9 +156,7 @@ def test_main_reads_api_key_from_environment_without_printing_it(monkeypatch, ca
     result = benchmark_api.main(["--requests", "1", "--concurrency", "1"])
 
     assert result == 0
-    assert observed == [
-        ("http://127.0.0.1:8000/api/health", secret)
-    ]
+    assert observed == [("http://127.0.0.1:8000/api/health", secret)]
     assert secret not in capsys.readouterr().out
 
 
@@ -216,6 +214,7 @@ def test_main_rejects_control_characters_in_environment_api_key(monkeypatch):
 def test_benchmark_runbook_documents_target_and_credential_boundaries():
     root = Path(__file__).resolve().parents[1]
     guide = (root / "docs" / "api-benchmark.md").read_text(encoding="utf-8")
+    local_runbook = (root / "docs" / "k3d-local.md").read_text(encoding="utf-8")
 
     assert "NETWATCH_API_KEY" in guide
     assert "--allow-remote" in guide
@@ -223,3 +222,4 @@ def test_benchmark_runbook_documents_target_and_credential_boundaries():
     assert "loopback" in guide.lower()
     assert "redirect" in guide.lower()
     assert "GET" in guide
+    assert "api-benchmark.md" in local_runbook
