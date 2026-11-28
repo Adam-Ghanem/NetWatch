@@ -357,6 +357,36 @@ def test_invalid_provider_output_fails_closed():
     assert exc_info.value.http_status == 502
 
 
+@pytest.mark.parametrize(
+    "malformed",
+    [
+        {"output": None},
+        {"output": 7},
+        {"output": [{"type": "message", "content": None}]},
+        {"output": [{"type": "message", "content": 7}]},
+    ],
+)
+def test_malformed_provider_response_containers_fail_closed(malformed):
+    with pytest.raises(AIProviderError) as caught:
+        parse_openai_response(malformed)
+
+    assert caught.value.code == "invalid_provider_response"
+    assert caught.value.http_status == 502
+
+
+def test_non_finite_provider_usage_counts_do_not_break_brief_parsing():
+    result = parse_openai_response(
+        {
+            "output_text": _brief_json(),
+            "usage": {"input_tokens": float("inf"), "output_tokens": float("nan")},
+        }
+    )
+
+    assert result.brief.risk_level == "High"
+    assert result.input_tokens == 0
+    assert result.output_tokens == 0
+
+
 def test_structured_provider_strings_are_individually_bounded():
     payload = json.loads(_brief_json())
     payload["key_observations"] = ["x" * 401]
