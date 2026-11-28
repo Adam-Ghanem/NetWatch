@@ -76,7 +76,14 @@ def build_anthropic_request_payload(
     }
 
 
-def parse_anthropic_response(payload: dict[str, Any]) -> AIProviderResult:
+def parse_anthropic_response(payload: Any) -> AIProviderResult:
+    # Keep the parser boundary safe for direct callers as well as HTTP transport.
+    if not isinstance(payload, dict):
+        raise AIProviderError(
+            "invalid_provider_response",
+            "The intelligence provider returned an invalid response.",
+            http_status=502,
+        )
     stop_reason = payload.get("stop_reason")
     if stop_reason == "refusal":
         raise AIProviderError(
@@ -181,10 +188,4 @@ def request_anthropic_intelligence_brief(
             "The intelligence provider returned an invalid response.",
             http_status=502,
         ) from exc
-    if not isinstance(payload, dict):
-        raise AIProviderError(
-            "invalid_provider_response",
-            "The intelligence provider returned an invalid response.",
-            http_status=502,
-        )
     return parse_anthropic_response(payload)
