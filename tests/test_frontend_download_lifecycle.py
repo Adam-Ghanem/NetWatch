@@ -36,7 +36,9 @@ def test_live_and_offline_flow_exports_defer_blob_url_revocation() -> None:
         source, "async function downloadTrafficFlows()", "function offlineAnalysisUrl()"
     )
     offline_export = _function_body(
-        source, "async function downloadOfflineFlows()", "function buildOfflineLimitControl("
+        source,
+        "async function downloadOfflineFlows()",
+        "function buildOfflineLimitControl(",
     )
 
     _assert_deferred_cleanup(
@@ -70,7 +72,9 @@ def test_report_download_defers_blob_url_revocation() -> None:
 
 
 def test_download_lifecycle_guide_documents_bounded_cleanup() -> None:
-    guide = (ROOT / "docs" / "frontend-download-lifecycle.md").read_text(encoding="utf-8")
+    guide = (
+        ROOT / "docs" / "frontend-download-lifecycle.md"
+    ).read_text(encoding="utf-8")
     assert "60 seconds" in guide
     assert "finally" in guide
     assert "URL.revokeObjectURL" in guide
