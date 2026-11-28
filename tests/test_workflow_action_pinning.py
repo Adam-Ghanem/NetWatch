@@ -11,10 +11,12 @@ ACTION_REFERENCE = re.compile(
 )
 VERSION_COMMENT = re.compile(r"^v[0-9]+(?:\.[0-9]+(?:\.[0-9]+)?)?$")
 USES_LINE = re.compile(r"^\s*uses:\s*(\S+?)(?:\s+#\s*(\S.*))?\s*$")
-SETUP_NODE_V6 = "actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6"
+CHECKOUT_V7_0_1 = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1"
+SETUP_PYTHON_V7_1_0 = "actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0"
+SETUP_NODE_V7_1_0 = "actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0"
 CODECOV_ACTION_V7_1_1 = "codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1"
-UPLOAD_ARTIFACT_V7 = "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7"
-DOWNLOAD_ARTIFACT_V8 = "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8"
+UPLOAD_ARTIFACT_V7_0_2 = "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2"
+DOWNLOAD_ARTIFACT_V8_0_2 = "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2"
 CODECOV_GITHUB_SCRIPT_V8 = "actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8.0.0"
 
 
@@ -51,10 +53,21 @@ def test_external_workflow_actions_are_pinned_to_full_commit_shas() -> None:
         raise AssertionError("Expected at least one external workflow action.")
 
 
+def test_workflows_use_reviewed_node24_action_releases() -> None:
+    python_workflow = (WORKFLOW_DIR / "python-ci.yml").read_text(encoding="utf-8")
+    security_workflow = (WORKFLOW_DIR / "security-ci.yml").read_text(encoding="utf-8")
+
+    for workflow in (python_workflow, security_workflow):
+        assert f"uses: {CHECKOUT_V7_0_1}" in workflow
+        assert f"uses: {SETUP_PYTHON_V7_1_0}" in workflow
+
+    assert f"uses: {SETUP_NODE_V7_1_0}" in security_workflow
+
+
 def test_security_ci_uses_node24_action_without_implicit_package_cache() -> None:
     workflow = (WORKFLOW_DIR / "security-ci.yml").read_text(encoding="utf-8")
 
-    assert f"uses: {SETUP_NODE_V6}" in workflow
+    assert f"uses: {SETUP_NODE_V7_1_0}" in workflow
     assert 'node-version: "22"' in workflow
     assert "package-manager-cache: false" in workflow
 
@@ -68,13 +81,13 @@ def test_python_ci_uses_reviewed_codecov_v7_with_isolated_oidc_and_cleanup() -> 
     assert "permissions:\n      contents: read\n      id-token: write" in coverage_job
     assert "needs: test" in coverage_job
 
-    assert f"uses: {UPLOAD_ARTIFACT_V7}" in test_job
+    assert f"uses: {UPLOAD_ARTIFACT_V7_0_2}" in test_job
     assert "name: python-coverage" in test_job
     assert "path: coverage.xml" in test_job
     assert "if-no-files-found: error" in test_job
     assert "retention-days: 1" in test_job
 
-    assert f"uses: {DOWNLOAD_ARTIFACT_V8}" in coverage_job
+    assert f"uses: {DOWNLOAD_ARTIFACT_V8_0_2}" in coverage_job
     assert "name: python-coverage" in coverage_job
     assert f"uses: {CODECOV_ACTION_V7_1_1}" in coverage_job
     assert "use_oidc: true" in coverage_job
@@ -93,6 +106,12 @@ def test_supply_chain_documentation_matches_the_pinned_codecov_release() -> None
     assert CODECOV_GITHUB_SCRIPT_V8 in documentation
     assert "fb8b3582c8e4def4969c97caa2f19720cb33a72f" not in documentation
     assert "Codecov v6" not in documentation
+    assert "actions/checkout@v7.0.1" in documentation
+    assert "actions/setup-python@v7.1.0" in documentation
+    assert "actions/setup-node@v7.1.0" in documentation
+    assert "actions/upload-artifact@v7.0.2" in documentation
+    assert "actions/download-artifact@v8.0.2" in documentation
+    assert "HTTP 429" in documentation
 
 
 def test_python_ci_runs_for_pull_requests_targeting_any_base_branch() -> None:
