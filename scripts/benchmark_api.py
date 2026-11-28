@@ -13,6 +13,7 @@ import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
+from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
 _MAX_RESPONSE_BYTES = 2_000_000
@@ -29,7 +30,15 @@ class Sample:
 class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
     """Do not forward an API key to a redirect destination."""
 
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
+    def redirect_request(
+        self,
+        req: Any,
+        fp: Any,
+        code: int,
+        msg: str,
+        headers: Any,
+        newurl: str,
+    ) -> None:
         return None
 
 
@@ -45,7 +54,9 @@ def _is_loopback_host(hostname: str) -> bool:
 
 def _validate_base_url(base_url: str, allow_remote: bool = False) -> str:
     if not base_url or any(char.isspace() or ord(char) < 32 for char in base_url):
-        raise ValueError("The benchmark base URL must be a non-empty URL without whitespace.")
+        raise ValueError(
+            "The benchmark base URL must be a non-empty URL without whitespace."
+        )
     try:
         parsed = urlsplit(base_url)
         port = parsed.port
@@ -53,17 +64,21 @@ def _validate_base_url(base_url: str, allow_remote: bool = False) -> str:
         raise ValueError("The benchmark base URL is malformed.") from exc
 
     if parsed.scheme not in {"http", "https"} or not parsed.hostname:
-        raise ValueError("The benchmark base URL must use HTTP(S) and include a hostname.")
+        raise ValueError(
+            "The benchmark base URL must use HTTP(S) and include a hostname."
+        )
     if parsed.username is not None or parsed.password is not None:
         raise ValueError("Credentials must not be embedded in the benchmark base URL.")
-    if parsed.query or parsed.fragment:
+    if "?" in base_url or "#" in base_url:
         raise ValueError("The benchmark base URL must not contain a query or fragment.")
     if port is not None and not 1 <= port <= 65_535:
         raise ValueError("The benchmark base URL port must be between 1 and 65535.")
 
     if not _is_loopback_host(parsed.hostname):
         if not allow_remote:
-            raise ValueError("Non-loopback targets require the explicit --allow-remote flag.")
+            raise ValueError(
+                "Non-loopback targets require the explicit --allow-remote flag."
+            )
         if parsed.scheme != "https":
             raise ValueError("Remote benchmark targets must use HTTPS.")
 
@@ -77,11 +92,13 @@ def _validate_path(path: str) -> str:
     if (
         parsed.scheme
         or parsed.netloc
-        or parsed.query
-        or parsed.fragment
+        or "?" in path
+        or "#" in path
         or not parsed.path.startswith("/")
     ):
-        raise ValueError("The benchmark path must be an absolute path without a host, query, or fragment.")
+        raise ValueError(
+            "The benchmark path must be an absolute path without a host, query, or fragment."
+        )
     return parsed.path
 
 
@@ -137,7 +154,17 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
-        url = _build_target_url(args.base_url, args.path, allow_remote=args.allow_remote)
+        validated_base = _validate_base_url(
+            args.base_url, allow_remote=args.allow_remote
+        )
+        validated_path = _validate_path(args.path)
+        parsed_base = urlsplit(validated_base)
+        joined_path = (
+            f"{parsed_base.path.rstrip('/')}/{validated_path.lstrip('/')}"
+        )
+        url = urlunsplit(
+            (parsed_base.scheme, parsed_base.netloc, joined_path, "", "")
+        )
     except ValueError as exc:
         parser.error(str(exc))
 
@@ -150,8 +177,6 @@ def main(argv: list[str] | None = None) -> int:
 
     total = max(1, min(args.requests, 500))
     concurrency = max(1, min(args.concurrency, 32))
-    validated_base = _validate_base_url(args.base_url, allow_remote=args.allow_remote)
-    validated_path = _validate_path(args.path)
 
     started = time.perf_counter()
     samples: list[Sample] = []
