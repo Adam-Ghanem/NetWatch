@@ -21,7 +21,7 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.security import APIKeyHeader, HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictBool
 
 from advisory_engine import advice_to_markdown, build_advice
 from ai_advisor import (
@@ -370,14 +370,14 @@ class AuthContext:
 
 class NetworkScanRequest(BaseModel):
     cidr: str = Field(default="192.168.1.0/24", min_length=7, max_length=43)
-    authorized: bool = Field(
+    authorized: StrictBool = Field(
         default=False, description="Confirm explicit authorization for this scan."
     )
 
 
 class HostRequest(BaseModel):
     ip: str = Field(default="192.168.1.1", min_length=7, max_length=45)
-    authorized: bool = Field(
+    authorized: StrictBool = Field(
         default=False, description="Confirm explicit authorization for this check."
     )
 
@@ -413,7 +413,7 @@ class TrafficCaptureRequest(BaseModel):
     ip_filter: str = Field(default="", max_length=45)
     port_filter: int | None = Field(default=None, ge=1, le=65_535)
     flow_controls: TrafficFlowControlsRequest | None = None
-    authorized: bool = Field(
+    authorized: StrictBool = Field(
         default=False,
         description="Confirm explicit authorization for metadata-only traffic capture.",
     )
@@ -436,7 +436,7 @@ class ScanPolicyCreateRequest(BaseModel):
         le=SCAN_POLICY_MAX_INTERVAL_MINUTES,
     )
     enabled: bool = False
-    authorized: bool = Field(
+    authorized: StrictBool = Field(
         default=False,
         description="Confirm durable authorization for this scheduled target.",
     )
@@ -453,7 +453,7 @@ class ScanPolicyUpdateRequest(BaseModel):
 
 
 class PolicyRunRequest(BaseModel):
-    authorized: bool = Field(
+    authorized: StrictBool = Field(
         default=False,
         description="Confirm authorization before manually running the approved policy.",
     )
@@ -1300,7 +1300,7 @@ def audit_ports(
 @app.post("/api/traffic/offline/analyze")
 async def analyze_offline_capture(
     request: Request,
-    authorized: bool = Query(default=False),
+    authorized: Literal["true", "false"] = Query(default="false"),
     packet_limit: int = Query(default=1_000, ge=1, le=MAX_PCAP_PACKETS),
     display_filter: str = Query(default="", max_length=1_024),
     ip_address: str = Query(default="", max_length=45),
@@ -1312,7 +1312,7 @@ async def analyze_offline_capture(
     flow_limit: int = Query(default=100, ge=1, le=1_000),
     context: AuthContext = Depends(require_audited_operator_access),
 ) -> dict[str, Any]:
-    _require_authorization(authorized)
+    _require_authorization(authorized == "true")
     data = await _read_bounded_capture_upload(request)
     controls = TrafficFlowControls(
         display_filter=display_filter,
@@ -1353,7 +1353,7 @@ async def analyze_offline_capture(
 async def export_offline_capture_flows(
     export_format: Literal["json", "csv", "ndjson"],
     request: Request,
-    authorized: bool = Query(default=False),
+    authorized: Literal["true", "false"] = Query(default="false"),
     packet_limit: int = Query(default=1_000, ge=1, le=MAX_PCAP_PACKETS),
     display_filter: str = Query(default="", max_length=1_024),
     ip_address: str = Query(default="", max_length=45),
@@ -1365,7 +1365,7 @@ async def export_offline_capture_flows(
     flow_limit: int = Query(default=100, ge=1, le=1_000),
     context: AuthContext = Depends(require_audited_operator_access),
 ) -> Response:
-    _require_authorization(authorized)
+    _require_authorization(authorized == "true")
     data = await _read_bounded_capture_upload(request)
     controls = TrafficFlowControls(
         display_filter=display_filter,
@@ -1425,7 +1425,7 @@ async def export_offline_capture_flows(
 async def export_offline_capture_observability(
     export_format: Literal["json", "ndjson"],
     request: Request,
-    authorized: bool = Query(default=False),
+    authorized: Literal["true", "false"] = Query(default="false"),
     packet_limit: int = Query(default=1_000, ge=1, le=MAX_PCAP_PACKETS),
     display_filter: str = Query(default="", max_length=1_024),
     ip_address: str = Query(default="", max_length=45),
@@ -1437,7 +1437,7 @@ async def export_offline_capture_observability(
     flow_limit: int = Query(default=100, ge=1, le=1_000),
     context: AuthContext = Depends(require_audited_operator_access),
 ) -> Response:
-    _require_authorization(authorized)
+    _require_authorization(authorized == "true")
     data = await _read_bounded_capture_upload(request)
     controls = TrafficFlowControls(
         display_filter=display_filter,
