@@ -23,6 +23,15 @@ function trafficCaptureRequest() {
   };
 }
 
+const NETWATCH_TRAFFIC_DOWNLOAD_URL_REVOKE_DELAY_MS = 60_000;
+
+function deferTrafficDownloadUrlRevocation(url) {
+  window.setTimeout(
+    () => URL.revokeObjectURL(url),
+    NETWATCH_TRAFFIC_DOWNLOAD_URL_REVOKE_DELAY_MS,
+  );
+}
+
 function responseFilename(response, exportFormat) {
   const disposition = response.headers.get('content-disposition') || '';
   const match = disposition.match(/filename="?([^";]+)"?/i);
@@ -57,13 +66,20 @@ async function downloadTrafficFlows() {
     );
     const blob = await response.blob();
     const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = responseFilename(response, exportFormat);
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    URL.revokeObjectURL(url);
+    let anchor;
+    try {
+      anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = responseFilename(response, exportFormat);
+      document.body.appendChild(anchor);
+      anchor.click();
+    } finally {
+      try {
+        if (anchor) anchor.remove();
+      } finally {
+        deferTrafficDownloadUrlRevocation(url);
+      }
+    }
     authorization.checked = false;
     status.textContent = `${exportFormat.toUpperCase()} flow export downloaded. Payload bytes were not retained.`;
     status.className = 'form-status success';
@@ -175,13 +191,20 @@ async function downloadOfflineFlows() {
     });
     const blob = await response.blob();
     const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = responseFilename(response, exportFormat);
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    URL.revokeObjectURL(url);
+    let anchor;
+    try {
+      anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = responseFilename(response, exportFormat);
+      document.body.appendChild(anchor);
+      anchor.click();
+    } finally {
+      try {
+        if (anchor) anchor.remove();
+      } finally {
+        deferTrafficDownloadUrlRevocation(url);
+      }
+    }
     authorization.checked = false;
     status.textContent = `Offline ${exportFormat.toUpperCase()} flow export downloaded. Payload bytes were not retained.`;
     status.className = 'form-status success';
