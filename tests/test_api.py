@@ -1457,7 +1457,9 @@ def test_offline_capture_requires_canonical_authorization_query_value(
     monkeypatch, tmp_path, path, authorization
 ):
     async def unexpected_read(_request):
-        pytest.fail("Offline capture bytes must not be read for a non-canonical authorization value")
+        pytest.fail(
+            "Offline capture bytes must not be read for a non-canonical authorization value"
+        )
 
     monkeypatch.setattr(api, "_read_bounded_capture_upload", unexpected_read)
     with _client(monkeypatch, tmp_path) as client:
