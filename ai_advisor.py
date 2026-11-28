@@ -125,7 +125,9 @@ def _count_choice(rows: list[dict[str, Any]], field: str, choices: set[str]) -> 
 def _bounded_int(value: Any, *, maximum: int = 1_000_000) -> int:
     try:
         parsed = int(value)
-    except (TypeError, ValueError):
+    except (OverflowError, TypeError, ValueError):
+        # Provider usage is untrusted JSON; NaN/Infinity must not escape as
+        # conversion errors and break an otherwise valid local analysis.
         return 0
     return max(0, min(parsed, maximum))
 
@@ -295,10 +297,21 @@ def _output_text(payload: dict[str, Any]) -> str:
     direct = payload.get("output_text")
     if isinstance(direct, str) and direct.strip():
         return direct
-    for item in payload.get("output", []):
+
+    output_items = payload.get("output", [])
+    if not isinstance(output_items, list):
+        raise AIProviderError(
+            "invalid_provider_response",
+            "The intelligence provider returned no usable structured output.",
+            http_status=502,
+        )
+    for item in output_items:
         if not isinstance(item, dict):
             continue
-        for content in item.get("content", []):
+        content_items = item.get("content", [])
+        if not isinstance(content_items, list):
+            continue
+        for content in content_items:
             if not isinstance(content, dict):
                 continue
             if content.get("type") == "refusal":
