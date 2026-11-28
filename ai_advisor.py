@@ -330,7 +330,13 @@ def _output_text(payload: dict[str, Any]) -> str:
     )
 
 
-def parse_openai_response(payload: dict[str, Any]) -> AIProviderResult:
+def parse_openai_response(payload: Any) -> AIProviderResult:
+    if not isinstance(payload, dict):
+        raise AIProviderError(
+            "invalid_provider_response",
+            "The intelligence provider returned an invalid response.",
+            http_status=502,
+        )
     try:
         brief = IntelligenceBrief.model_validate_json(_output_text(payload))
     except ValidationError as exc:
@@ -456,10 +462,4 @@ def request_intelligence_brief(
             "The intelligence provider returned an invalid response.",
             http_status=502,
         ) from exc
-    if not isinstance(payload, dict):
-        raise AIProviderError(
-            "invalid_provider_response",
-            "The intelligence provider returned an invalid response.",
-            http_status=502,
-        )
     return parse_openai_response(payload)
