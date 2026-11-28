@@ -2,13 +2,13 @@
 
 ## Purpose and boundary
 
-This runbook provides a **free local Kubernetes-style deployment** for NetWatch using k3d. k3d runs a lightweight k3s cluster in Docker for local development; it is not a hosted environment and it does not provide production HA. The overlay deliberately keeps one NetWatch replica, \`Recreate\` updates, SQLite persistence, and no \`hostNetwork\`. Run scans only against networks and assets for which the operator has explicit authorization.
+This runbook provides a **free local Kubernetes-style deployment** for NetWatch using k3d. k3d runs a lightweight k3s cluster in Docker for local development; it is not a hosted environment and it does not provide production HA. The overlay deliberately keeps one NetWatch replica, Recreate updates, SQLite persistence, and no hostNetwork. Run scans only against networks and assets for which the operator has explicit authorization.
 
 The k3d path is intended for local feature testing, UI review, API smoke tests, and operator training. It is not evidence of Google Cloud/GKE capacity, multi-tenant isolation, PostgreSQL correctness, Redis coordination, disaster recovery, or production SLOs.
 
 ## Prerequisites
 
-Install Docker Engine or another Docker-compatible runtime, \`kubectl\`, and \`k3d\`. The official k3d documentation lists Docker and kubectl as requirements. Confirm the tools before starting:
+Install Docker Engine or another Docker-compatible runtime, kubectl, and k3d. The official k3d documentation lists Docker and kubectl as requirements. Confirm the tools before starting:
 
 ~~~bash
 docker version
@@ -40,14 +40,14 @@ k3d cluster list
 
 ## Build and load the image
 
-Build the normal single-tenant image. Do not use \`Dockerfile.enterprise\` for this local path unless the optional enterprise dependencies are explicitly needed:
+Build the normal single-tenant image. Do not use Dockerfile.enterprise for this local path unless the optional enterprise dependencies are explicitly needed:
 
 ~~~bash
 docker build -t netwatch:local -f Dockerfile .
 k3d image import netwatch:local -c netwatch-local
 ~~~
 
-The k3d overlay uses \`imagePullPolicy: IfNotPresent\`, so the imported local image is used without a remote registry push.
+The k3d overlay uses imagePullPolicy: IfNotPresent, so the imported local image is used without a remote registry push.
 
 ## Create local secrets
 
@@ -72,13 +72,13 @@ kubectl -n netwatch rollout status deployment/netwatch --timeout=180s
 kubectl -n netwatch get pods,svc,pvc
 ~~~
 
-Access the service at \`http://127.0.0.1:8080\` through the k3d load-balancer mapping. The safer alternative is a temporary port-forward:
+Access the service at http://127.0.0.1:8080 through the k3d load-balancer mapping. The safer alternative is a temporary port-forward:
 
 ~~~bash
 kubectl -n netwatch port-forward service/netwatch 8000:8000
 ~~~
 
-Then use \`http://127.0.0.1:8000\` locally.
+Then use http://127.0.0.1:8000 locally.
 
 ## Smoke checks
 
@@ -98,7 +98,7 @@ See the [safe API benchmark guide](api-benchmark.md) for loopback defaults, envi
 
 ## Updating the local deployment
 
-Build a new image, import it, and apply the overlay. Because this is the SQLite single-instance path, updates use \`Recreate\` rather than active-active rolling replacement:
+Build a new image, import it, and apply the overlay. Because this is the SQLite single-instance path, updates use Recreate rather than active-active rolling replacement:
 
 ~~~bash
 docker build -t netwatch:local -f Dockerfile .
