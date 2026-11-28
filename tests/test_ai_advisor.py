@@ -374,6 +374,15 @@ def test_malformed_provider_response_containers_fail_closed(malformed):
     assert caught.value.http_status == 502
 
 
+@pytest.mark.parametrize("malformed", [None, [], "not-an-object", 7, True, 1.5])
+def test_non_object_provider_response_fails_closed(malformed):
+    with pytest.raises(AIProviderError) as caught:
+        parse_openai_response(malformed)
+
+    assert caught.value.code == "invalid_provider_response"
+    assert caught.value.http_status == 502
+
+
 def test_non_finite_provider_usage_counts_do_not_break_brief_parsing():
     result = parse_openai_response(
         {
