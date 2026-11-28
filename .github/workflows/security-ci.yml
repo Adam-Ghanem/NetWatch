@@ -71,6 +71,9 @@ jobs:
           node --check frontend/ui-polish.js
           node --check frontend/theme-toggle.js
 
+      - name: Exercise browser download lifecycle
+        run: node --test tests/frontend_download_lifecycle.test.js
+
       - name: Validate Docker Compose
         run: docker compose config --quiet
 

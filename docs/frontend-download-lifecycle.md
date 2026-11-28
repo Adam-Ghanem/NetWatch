@@ -13,4 +13,6 @@ The delay is bounded and only keeps the Blob URL available in the current browse
 
 Regression tests in `tests/test_frontend_download_lifecycle.py` guard all three download paths against same-task revocation and require the cleanup to remain in `finally`.
 
+The Security CI also runs `node --test tests/frontend_download_lifecycle.test.js`. This Node runtime harness executes the actual download functions with mocked DOM, URL, and timer APIs. It verifies that the anchor is clicked and removed before cleanup is scheduled, that revocation does not happen until the 60-second timer fires, and that cleanup is still scheduled when clicking fails. It is a runtime contract test, not a full browser-engine end-to-end test; retain browser smoke testing for supported browsers.
+
 The TLS Investigator export has a separate, equivalent lifecycle fix tracked in [PR #341](https://github.com/Adam-Ghanem/NetWatch/pull/341); keep the behavior consistent when reviewing the frontend download changes.
