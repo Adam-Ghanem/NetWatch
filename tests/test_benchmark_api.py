@@ -28,18 +28,14 @@ def test_remote_https_target_requires_explicit_opt_in():
         benchmark_api._validate_base_url("https://staging.example.test")
 
     assert (
-        benchmark_api._validate_base_url(
-            "https://staging.example.test", allow_remote=True
-        )
+        benchmark_api._validate_base_url("https://staging.example.test", allow_remote=True)
         == "https://staging.example.test"
     )
 
 
 def test_remote_http_target_is_rejected_even_with_opt_in():
     with pytest.raises(ValueError, match="HTTPS"):
-        benchmark_api._validate_base_url(
-            "http://staging.example.test", allow_remote=True
-        )
+        benchmark_api._validate_base_url("http://staging.example.test", allow_remote=True)
 
 
 @pytest.mark.parametrize(
