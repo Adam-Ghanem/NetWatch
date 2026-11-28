@@ -54,9 +54,7 @@ def _is_loopback_host(hostname: str) -> bool:
 
 def _validate_base_url(base_url: str, allow_remote: bool = False) -> str:
     if not base_url or any(char.isspace() or ord(char) < 32 for char in base_url):
-        raise ValueError(
-            "The benchmark base URL must be a non-empty URL without whitespace."
-        )
+        raise ValueError("The benchmark base URL must be a non-empty URL without whitespace.")
     try:
         parsed = urlsplit(base_url)
         port = parsed.port
@@ -64,9 +62,7 @@ def _validate_base_url(base_url: str, allow_remote: bool = False) -> str:
         raise ValueError("The benchmark base URL is malformed.") from exc
 
     if parsed.scheme not in {"http", "https"} or not parsed.hostname:
-        raise ValueError(
-            "The benchmark base URL must use HTTP(S) and include a hostname."
-        )
+        raise ValueError("The benchmark base URL must use HTTP(S) and include a hostname.")
     if parsed.username is not None or parsed.password is not None:
         raise ValueError("Credentials must not be embedded in the benchmark base URL.")
     if "?" in base_url or "#" in base_url:
@@ -76,9 +72,7 @@ def _validate_base_url(base_url: str, allow_remote: bool = False) -> str:
 
     if not _is_loopback_host(parsed.hostname):
         if not allow_remote:
-            raise ValueError(
-                "Non-loopback targets require the explicit --allow-remote flag."
-            )
+            raise ValueError("Non-loopback targets require the explicit --allow-remote flag.")
         if parsed.scheme != "https":
             raise ValueError("Remote benchmark targets must use HTTPS.")
 
@@ -154,24 +148,17 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
-        validated_base = _validate_base_url(
-            args.base_url, allow_remote=args.allow_remote
-        )
+        validated_base = _validate_base_url(args.base_url, allow_remote=args.allow_remote)
         validated_path = _validate_path(args.path)
         parsed_base = urlsplit(validated_base)
-        joined_path = (
-            f"{parsed_base.path.rstrip('/')}/{validated_path.lstrip('/')}"
-        )
-        url = urlunsplit(
-            (parsed_base.scheme, parsed_base.netloc, joined_path, "", "")
-        )
+        joined_path = f"{parsed_base.path.rstrip('/')}/{validated_path.lstrip('/')}"
+        url = urlunsplit((parsed_base.scheme, parsed_base.netloc, joined_path, "", ""))
     except ValueError as exc:
         parser.error(str(exc))
 
     api_key = os.environ.get("NETWATCH_API_KEY", "")
     if api_key and (
-        api_key != api_key.strip()
-        or any(ord(char) < 33 or ord(char) > 126 for char in api_key)
+        api_key != api_key.strip() or any(ord(char) < 33 or ord(char) > 126 for char in api_key)
     ):
         parser.error("NETWATCH_API_KEY must be a printable, whitespace-free header token.")
 
