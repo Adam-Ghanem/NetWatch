@@ -1497,3 +1497,26 @@ def test_offline_capture_accepts_literal_true_authorization_query(monkeypatch, t
 
     assert response.status_code == 200
     assert response.json()["source"] == "synthetic"
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/api/traffic/offline/analyze",
+        "/api/traffic/offline/export.json",
+        "/api/traffic/offline/observability.json",
+    ],
+)
+def test_offline_capture_literal_false_query_is_denied_before_read(monkeypatch, tmp_path, path):
+    async def unexpected_read(_request):
+        pytest.fail("Offline capture bytes must not be read when authorization is false")
+
+    monkeypatch.setattr(api, "_read_bounded_capture_upload", unexpected_read)
+    with _client(monkeypatch, tmp_path) as client:
+        response = client.post(
+            f"{path}?authorized=false",
+            headers=API_HEADERS,
+            content=b"synthetic capture",
+        )
+
+    assert response.status_code == 403
