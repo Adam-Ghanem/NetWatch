@@ -1362,21 +1362,37 @@ function navigate(view) {
   if (view === 'operations') loadOperations().catch((error) => showToast(error.message, 'error'));
 }
 
+const NETWATCH_CORE_DOWNLOAD_URL_REVOKE_DELAY_MS = 60_000;
+
+function deferCoreDownloadUrlRevocation(url) {
+  window.setTimeout(
+    () => URL.revokeObjectURL(url),
+    NETWATCH_CORE_DOWNLOAD_URL_REVOKE_DELAY_MS,
+  );
+}
+
 async function downloadApiFile(path, filename, button, successMessage) {
   setBusy(button, true, 'Preparing…');
   try {
     const response = await apiFetch(path);
     const blob = await response.blob();
     const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    const disposition = response.headers.get('Content-Disposition') || '';
-    const serverFilename = /filename="([^"\\/]+)"/.exec(disposition);
-    anchor.href = url;
-    anchor.download = serverFilename ? serverFilename[1] : filename;
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    URL.revokeObjectURL(url);
+    let anchor;
+    try {
+      anchor = document.createElement('a');
+      const disposition = response.headers.get('Content-Disposition') || '';
+      const serverFilename = /filename="([^"\\/]+)"/.exec(disposition);
+      anchor.href = url;
+      anchor.download = serverFilename ? serverFilename[1] : filename;
+      document.body.appendChild(anchor);
+      anchor.click();
+    } finally {
+      try {
+        if (anchor) anchor.remove();
+      } finally {
+        deferCoreDownloadUrlRevocation(url);
+      }
+    }
     showToast(successMessage);
   } catch (error) {
     showToast(error.message, 'error');
