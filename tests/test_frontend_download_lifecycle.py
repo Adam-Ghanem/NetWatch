@@ -72,9 +72,8 @@ def test_report_download_defers_blob_url_revocation() -> None:
 
 
 def test_download_lifecycle_guide_documents_bounded_cleanup() -> None:
-    guide = (
-        ROOT / "docs" / "frontend-download-lifecycle.md"
-    ).read_text(encoding="utf-8")
+    guide_path = ROOT / "docs" / "frontend-download-lifecycle.md"
+    guide = guide_path.read_text(encoding="utf-8")
     assert "60 seconds" in guide
     assert "finally" in guide
     assert "URL.revokeObjectURL" in guide
