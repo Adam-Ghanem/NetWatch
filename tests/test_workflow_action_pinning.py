@@ -16,7 +16,9 @@ SETUP_PYTHON_V7_1_0 = "actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9c
 SETUP_NODE_V7_1_0 = "actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0"
 CODECOV_ACTION_V7_1_1 = "codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1"
 UPLOAD_ARTIFACT_V7_0_2 = "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2"
-DOWNLOAD_ARTIFACT_V8_0_2 = "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2"
+DOWNLOAD_ARTIFACT_V8_0_2 = (
+    "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2"
+)
 CODECOV_GITHUB_SCRIPT_V8 = "actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8.0.0"
 
 
