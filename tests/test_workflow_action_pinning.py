@@ -106,11 +106,11 @@ def test_supply_chain_documentation_matches_the_pinned_codecov_release() -> None
     assert CODECOV_GITHUB_SCRIPT_V8 in documentation
     assert "fb8b3582c8e4def4969c97caa2f19720cb33a72f" not in documentation
     assert "Codecov v6" not in documentation
-    assert "actions/checkout@v7.0.1" in documentation
-    assert "actions/setup-python@v7.1.0" in documentation
-    assert "actions/setup-node@v7.1.0" in documentation
-    assert "actions/upload-artifact@v7.0.2" in documentation
-    assert "actions/download-artifact@v8.0.2" in documentation
+    assert CHECKOUT_V7_0_1 in documentation
+    assert SETUP_PYTHON_V7_1_0 in documentation
+    assert SETUP_NODE_V7_1_0 in documentation
+    assert UPLOAD_ARTIFACT_V7_0_2 in documentation
+    assert DOWNLOAD_ARTIFACT_V8_0_2 in documentation
     assert "HTTP 429" in documentation
 
 
