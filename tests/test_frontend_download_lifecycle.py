@@ -8,7 +8,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def _function_body(source: str, start: str, end: str) -> str:
     assert start in source
-    return source.split(start, maxsplit=1)[1].split(end, maxsplit=1)[0]
+    remainder = source.split(start, maxsplit=1)[1]
+    return remainder.split(end, maxsplit=1)[0]
 
 
 def _assert_deferred_cleanup(
@@ -18,7 +19,11 @@ def _assert_deferred_cleanup(
     delay_name: str,
 ) -> None:
     assert f"const {delay_name} = 60_000;" in source
-    helper = _function_body(source, f"function {helper_name}(url) {{", "\n}")
+    helper = _function_body(
+        source,
+        f"function {helper_name}(url) {{",
+        "\n}",
+    )
     assert "window.setTimeout(" in helper
     assert f"URL.revokeObjectURL(url),\n    {delay_name}," in helper
     assert "URL.revokeObjectURL(url)" not in body
@@ -33,7 +38,9 @@ def _assert_deferred_cleanup(
 def test_live_and_offline_flow_exports_defer_blob_url_revocation() -> None:
     source = (ROOT / "frontend" / "app.js").read_text(encoding="utf-8")
     live_export = _function_body(
-        source, "async function downloadTrafficFlows()", "function offlineAnalysisUrl()"
+        source,
+        "async function downloadTrafficFlows()",
+        "function offlineAnalysisUrl()",
     )
     offline_export = _function_body(
         source,
@@ -59,7 +66,9 @@ def test_live_and_offline_flow_exports_defer_blob_url_revocation() -> None:
 def test_report_download_defers_blob_url_revocation() -> None:
     source = (ROOT / "frontend" / "app-core.js").read_text(encoding="utf-8")
     download = _function_body(
-        source, "async function downloadApiFile(", "async function downloadReport("
+        source,
+        "async function downloadApiFile(",
+        "async function downloadReport(",
     )
 
     _assert_deferred_cleanup(
