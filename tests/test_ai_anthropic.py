@@ -167,3 +167,20 @@ def test_claude_redirect_is_rejected_without_following_location():
             opener=reject,
         )
     assert caught.value.code == "provider_redirect_blocked"
+
+@pytest.mark.parametrize("malformed", [None, [], "not-an-object", 7, True, 1.5])
+def test_claude_non_object_provider_response_fails_closed(malformed):
+    with pytest.raises(AIProviderError) as caught:
+        parse_anthropic_response(malformed)
+
+    assert caught.value.code == "invalid_provider_response"
+    assert caught.value.http_status == 502
+
+
+@pytest.mark.parametrize("content", [None, {}, "not-a-list", 7, [None, "text", 9]])
+def test_claude_malformed_content_containers_fail_closed(content):
+    with pytest.raises(AIProviderError) as caught:
+        parse_anthropic_response({"stop_reason": "end_turn", "content": content})
+
+    assert caught.value.code == "invalid_provider_response"
+    assert caught.value.http_status == 502
