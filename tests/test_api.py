@@ -729,6 +729,99 @@ def test_admin_manages_approved_scan_policies_and_other_roles_are_isolated(monke
     assert viewer_update.status_code == 403
     assert updated.status_code == 200
     assert updated.json()["policy"]["enabled"] is False
+    with inventory_store._connect() as conn:
+        actions = [
+            str(row["action"])
+            for row in conn.execute(
+                """
+                SELECT action FROM audit_log
+                WHERE action IN ("scan_policy_created", "scan_policy_updated")
+                ORDER BY id ASC
+                """
+            )
+        ]
+    assert actions == ["scan_policy_created", "scan_policy_updated"]
+
+
+def test_scan_policy_create_rolls_back_when_audit_append_fails(monkeypatch, tmp_path):
+    original = inventory_store.record_audit_event_in_transaction
+
+    def fail_after_append(conn, *args, **kwargs):
+        original(conn, *args, **kwargs)
+        raise RuntimeError("simulated scan policy audit failure")
+
+    monkeypatch.setattr(
+        inventory_store, "record_audit_event_in_transaction", fail_after_append
+    )
+    with _client(monkeypatch, tmp_path) as client:
+        with pytest.raises(RuntimeError, match="simulated scan policy audit failure"):
+            client.post(
+                "/api/scan-policies",
+                headers=API_HEADERS,
+                json={
+                    "name": "Atomic scan policy",
+                    "cidr": "10.20.0.0/30",
+                    "interval_minutes": 60,
+                    "enabled": True,
+                    "authorized": True,
+                },
+            )
+
+    with inventory_store._connect() as conn:
+        policies = int(conn.execute("SELECT COUNT(*) FROM scan_policies").fetchone()[0])
+        events = int(
+            conn.execute(
+                "SELECT COUNT(*) FROM audit_log WHERE action = 'scan_policy_created'"
+            ).fetchone()[0]
+        )
+    assert policies == 0
+    assert events == 0
+
+
+def test_scan_policy_update_rolls_back_when_audit_append_fails(monkeypatch, tmp_path):
+    with _client(monkeypatch, tmp_path) as client:
+        created = client.post(
+            "/api/scan-policies",
+            headers=API_HEADERS,
+            json={
+                "name": "Atomic scan policy update",
+                "cidr": "10.21.0.0/30",
+                "interval_minutes": 60,
+                "enabled": True,
+                "authorized": True,
+            },
+        )
+        assert created.status_code == 200
+        policy_id = created.json()["policy"]["id"]
+
+        original = inventory_store.record_audit_event_in_transaction
+
+        def fail_after_append(conn, *args, **kwargs):
+            original(conn, *args, **kwargs)
+            raise RuntimeError("simulated scan policy audit failure")
+
+        monkeypatch.setattr(
+            inventory_store, "record_audit_event_in_transaction", fail_after_append
+        )
+        with pytest.raises(RuntimeError, match="simulated scan policy audit failure"):
+            client.patch(
+                f"/api/scan-policies/{policy_id}",
+                headers=API_HEADERS,
+                json={"enabled": False},
+            )
+
+    with inventory_store._connect() as conn:
+        policy = conn.execute(
+            "SELECT enabled FROM scan_policies WHERE id = ?", (policy_id,)
+        ).fetchone()
+        events = int(
+            conn.execute(
+                "SELECT COUNT(*) FROM audit_log WHERE action = 'scan_policy_updated'"
+            ).fetchone()[0]
+        )
+    assert policy is not None
+    assert int(policy["enabled"]) == 1
+    assert events == 0
 
 
 def test_scan_policy_requires_admin_and_durable_authorization(monkeypatch, tmp_path):
