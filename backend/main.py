@@ -388,9 +388,9 @@ class TrafficFlowControlsRequest(BaseModel):
     protocol: str = Field(default="", max_length=16)
     service: str = Field(default="", max_length=64)
     state: str = Field(default="", max_length=64)
-    min_bytes: int = Field(default=0, ge=0)
+    min_bytes: StrictInt = Field(default=0, ge=0)
     sort_by: Literal["bytes", "packets", "duration", "recent"] = "bytes"
-    limit: int = Field(default=100, ge=1, le=1_000)
+    limit: StrictInt = Field(default=100, ge=1, le=1_000)
 
     def to_controls(self) -> TrafficFlowControls:
         return TrafficFlowControls(
@@ -407,11 +407,11 @@ class TrafficFlowControlsRequest(BaseModel):
 
 class TrafficCaptureRequest(BaseModel):
     interface: str = Field(default="auto", min_length=1, max_length=64)
-    duration_seconds: int = Field(default=5, ge=1, le=MAX_CAPTURE_SECONDS)
-    max_packets: int = Field(default=250, ge=1, le=MAX_CAPTURE_PACKETS)
+    duration_seconds: StrictInt = Field(default=5, ge=1, le=MAX_CAPTURE_SECONDS)
+    max_packets: StrictInt = Field(default=250, ge=1, le=MAX_CAPTURE_PACKETS)
     protocol: Literal["all", "tcp", "udp", "icmp", "arp"] = "all"
     ip_filter: str = Field(default="", max_length=45)
-    port_filter: int | None = Field(default=None, ge=1, le=65_535)
+    port_filter: StrictInt | None = Field(default=None, ge=1, le=65_535)
     flow_controls: TrafficFlowControlsRequest | None = None
     authorized: bool = Field(
         default=False,
@@ -430,7 +430,7 @@ class AssetContextRequest(BaseModel):
 class ScanPolicyCreateRequest(BaseModel):
     name: str = Field(min_length=3, max_length=120)
     cidr: str = Field(min_length=7, max_length=43)
-    interval_minutes: int = Field(
+    interval_minutes: StrictInt = Field(
         default=60,
         ge=SCAN_POLICY_MIN_INTERVAL_MINUTES,
         le=SCAN_POLICY_MAX_INTERVAL_MINUTES,
@@ -444,7 +444,7 @@ class ScanPolicyCreateRequest(BaseModel):
 
 class ScanPolicyUpdateRequest(BaseModel):
     name: str | None = Field(default=None, min_length=3, max_length=120)
-    interval_minutes: int | None = Field(
+    interval_minutes: StrictInt | None = Field(
         default=None,
         ge=SCAN_POLICY_MIN_INTERVAL_MINUTES,
         le=SCAN_POLICY_MAX_INTERVAL_MINUTES,
@@ -464,7 +464,7 @@ class MaintenanceWindowCreateRequest(BaseModel):
     starts_at: str = Field(min_length=20, max_length=40)
     ends_at: str = Field(min_length=20, max_length=40)
     reason: str = Field(default="", max_length=500)
-    policy_id: int | None = Field(default=None, ge=1)
+    policy_id: StrictInt | None = Field(default=None, ge=1)
     enabled: bool = True
 
 
