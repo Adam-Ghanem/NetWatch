@@ -1285,7 +1285,9 @@ def audit_ports(
         exposure.score,
         exposure.level,
         actor_role=context.role,
-        **context.audit_fields,
+        actor_id=context.actor_id,
+        auth_method=context.auth_method,
+        request_id=context.request_id,
         audit_details=msg,
     )
     return {
