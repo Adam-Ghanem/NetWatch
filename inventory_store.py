@@ -1010,7 +1010,8 @@ def update_asset_ports(
     open_ports = [row for row in normalized_rows if row.get("Status") == "Open"]
     encoded = json.dumps(open_ports, ensure_ascii=False)
     summary = audit_details or (
-        f"{len(open_ports)} open port(s), level {exposure_level}, score {exposure_score}"
+        f"{len(open_ports)} open port(s), level {exposure_level}, "
+        f"score {exposure_score}"
     )
     with _connect() as conn:
         if actor_role is not None and scan_run_id is None:
@@ -1080,6 +1081,7 @@ def update_asset_ports(
     if actor_role is not None:
         _invalidate_audit_readiness_cache()
     return scan_run_id
+
 
 def record_audit_event(
     actor_role: str,

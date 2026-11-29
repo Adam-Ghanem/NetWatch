@@ -1179,7 +1179,6 @@ def test_daily_budget_rejects_before_a_second_provider_call(monkeypatch, tmp_pat
     assert provider_calls == 1
 
 
-
 def test_port_audit_commits_scan_findings_and_audit_together(monkeypatch, tmp_path):
     target = "192.168.1.10"
     ports = [
