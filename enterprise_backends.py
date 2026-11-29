@@ -51,75 +51,91 @@ def probe_enterprise_backends() -> dict[str, Any]:
     object_storage = _selection("NETWATCH_OBJECT_STORAGE_BACKEND", "local")
     event_sink = _selection("NETWATCH_EVENT_SINK", "local_outbox")
 
+    database_valid = database in {"sqlite", "postgresql"}
+    coordination_valid = coordination in {"local", "redis"}
+    object_storage_valid = object_storage in {"local", "s3"}
+    event_sink_valid = event_sink in {"local_outbox", "https", "pubsub"}
+
+    database_url = _env("NETWATCH_DATABASE_URL")
+    redis_url = _env("NETWATCH_REDIS_URL")
+    s3_bucket = _env("NETWATCH_S3_BUCKET")
+    event_destination = _env("NETWATCH_EVENT_SINK_URL") or _env("NETWATCH_PUBSUB_TOPIC")
+    postgres_dependency = _dependency("psycopg")
+    redis_dependency = _dependency("redis")
+    s3_dependency = _dependency("boto3")
+
+    postgres_blockers: list[str] = []
+    if not database_valid:
+        postgres_blockers.append("NETWATCH_DATABASE_BACKEND_invalid")
+    if database == "postgresql":
+        if not database_url:
+            postgres_blockers.append("NETWATCH_DATABASE_URL_missing")
+        if not postgres_dependency:
+            postgres_blockers.append("psycopg_not_installed")
     postgres = BackendProbe(
         name="postgresql",
         selected=database == "postgresql",
-        configured=bool(_env("NETWATCH_DATABASE_URL")),
-        dependency_present=_dependency("psycopg"),
-        ready=(
-            database != "postgresql"
-            or (bool(_env("NETWATCH_DATABASE_URL")) and _dependency("psycopg"))
+        configured=bool(database_url),
+        dependency_present=postgres_dependency,
+        ready=database_valid and (
+            database != "postgresql" or (bool(database_url) and postgres_dependency)
         ),
-        blockers=tuple(
-            item
-            for item, missing in (
-                ("NETWATCH_DATABASE_URL_missing", not bool(_env("NETWATCH_DATABASE_URL"))),
-                ("psycopg_not_installed", not _dependency("psycopg")),
-            )
-            if database == "postgresql" and missing
-        ),
+        blockers=tuple(postgres_blockers),
     )
+
+    redis_blockers: list[str] = []
+    if not coordination_valid:
+        redis_blockers.append("NETWATCH_COORDINATION_BACKEND_invalid")
+    if coordination == "redis":
+        if not redis_url:
+            redis_blockers.append("NETWATCH_REDIS_URL_missing")
+        if not redis_dependency:
+            redis_blockers.append("redis_not_installed")
     redis = BackendProbe(
         name="redis",
         selected=coordination == "redis",
-        configured=bool(_env("NETWATCH_REDIS_URL")),
-        dependency_present=_dependency("redis"),
-        ready=(
-            coordination != "redis" or (bool(_env("NETWATCH_REDIS_URL")) and _dependency("redis"))
+        configured=bool(redis_url),
+        dependency_present=redis_dependency,
+        ready=coordination_valid and (
+            coordination != "redis" or (bool(redis_url) and redis_dependency)
         ),
-        blockers=tuple(
-            item
-            for item, missing in (
-                ("NETWATCH_REDIS_URL_missing", not bool(_env("NETWATCH_REDIS_URL"))),
-                ("redis_not_installed", not _dependency("redis")),
-            )
-            if coordination == "redis" and missing
-        ),
+        blockers=tuple(redis_blockers),
     )
+
+    s3_blockers: list[str] = []
+    if not object_storage_valid:
+        s3_blockers.append("NETWATCH_OBJECT_STORAGE_BACKEND_invalid")
+    if object_storage == "s3":
+        if not s3_bucket:
+            s3_blockers.append("NETWATCH_S3_BUCKET_missing")
+        if not s3_dependency:
+            s3_blockers.append("boto3_not_installed")
     s3 = BackendProbe(
         name="s3",
         selected=object_storage == "s3",
-        configured=bool(_env("NETWATCH_S3_BUCKET")),
-        dependency_present=_dependency("boto3"),
-        ready=(
-            object_storage != "s3" or (bool(_env("NETWATCH_S3_BUCKET")) and _dependency("boto3"))
+        configured=bool(s3_bucket),
+        dependency_present=s3_dependency,
+        ready=object_storage_valid and (
+            object_storage != "s3" or (bool(s3_bucket) and s3_dependency)
         ),
-        blockers=tuple(
-            item
-            for item, missing in (
-                ("NETWATCH_S3_BUCKET_missing", not bool(_env("NETWATCH_S3_BUCKET"))),
-                ("boto3_not_installed", not _dependency("boto3")),
-            )
-            if object_storage == "s3" and missing
-        ),
+        blockers=tuple(s3_blockers),
     )
+
     external_events = event_sink in {"https", "pubsub"}
+    event_blockers: list[str] = []
+    if not event_sink_valid:
+        event_blockers.append("NETWATCH_EVENT_SINK_invalid")
+    if external_events and not event_destination:
+        event_blockers.append("NETWATCH_EVENT_SINK_URL_or_PUBSUB_TOPIC_missing")
     events = BackendProbe(
         name="event_sink",
         selected=external_events,
-        configured=bool(_env("NETWATCH_EVENT_SINK_URL") or _env("NETWATCH_PUBSUB_TOPIC")),
+        configured=bool(event_destination),
         dependency_present=True,
-        ready=(
-            not external_events
-            or bool(_env("NETWATCH_EVENT_SINK_URL") or _env("NETWATCH_PUBSUB_TOPIC"))
-        ),
-        blockers=tuple(
-            ["NETWATCH_EVENT_SINK_URL_or_PUBSUB_TOPIC_missing"]
-            if external_events
-            and not (_env("NETWATCH_EVENT_SINK_URL") or _env("NETWATCH_PUBSUB_TOPIC"))
-            else []
-        ),
+        ready=event_sink_valid and (not external_events or bool(event_destination)),
+        blockers=tuple(event_blockers),
     )
+
     probes = {probe.name: probe.as_dict() for probe in (postgres, redis, s3, events)}
     blockers = [blocker for probe in (postgres, redis, s3, events) for blocker in probe.blockers]
     return {
