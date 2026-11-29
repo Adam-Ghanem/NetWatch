@@ -123,11 +123,13 @@ def _count_choice(rows: list[dict[str, Any]], field: str, choices: set[str]) -> 
 
 
 def _bounded_int(value: Any, *, maximum: int = 1_000_000) -> int:
+    if isinstance(value, bool) or (isinstance(value, float) and not value.is_integer()):
+        # JSON booleans and fractional values are not valid integer evidence.
+        return 0
     try:
         parsed = int(value)
     except (OverflowError, TypeError, ValueError):
-        # Provider usage is untrusted JSON; NaN/Infinity must not escape as
-        # conversion errors and break an otherwise valid local analysis.
+        # Non-finite provider values must not break otherwise valid local analysis.
         return 0
     return max(0, min(parsed, maximum))
 
