@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import pytest
 
-import enterprise_adapters
 import enterprise_backends
 import enterprise_runtime
 
@@ -125,7 +124,6 @@ def test_empty_explicit_enterprise_mode_fails_closed(monkeypatch):
         assert status["safe_to_run_current_process"] is False
         assert status["capabilities"]["local_single_instance_safe"] is False
         assert "enterprise_mode_invalid" in status["capabilities"]["blockers"]
-
 
 
 def test_https_event_sink_does_not_accept_pubsub_topic(monkeypatch):
