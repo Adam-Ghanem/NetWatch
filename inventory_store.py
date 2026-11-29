@@ -994,7 +994,13 @@ def update_asset_ports(
     exposure_score: int,
     exposure_level: str,
     scan_run_id: int | None = None,
-) -> None:
+    *,
+    actor_role: str | None = None,
+    actor_id: str = "",
+    auth_method: str = "",
+    request_id: str = "",
+    audit_details: str | None = None,
+) -> int | None:
     init_db()
     normalized_ip = _normalize_ip(ip_address)
     if not normalized_ip:
@@ -1003,7 +1009,12 @@ def update_asset_ports(
     normalized_rows = [dict(row) for row in port_rows if isinstance(row, dict)]
     open_ports = [row for row in normalized_rows if row.get("Status") == "Open"]
     encoded = json.dumps(open_ports, ensure_ascii=False)
+    summary = audit_details or (
+        f"{len(open_ports)} open port(s), level {exposure_level}, score {exposure_score}"
+    )
     with _connect() as conn:
+        if actor_role is not None and scan_run_id is None:
+            scan_run_id = _insert_scan_run(conn, "ports", normalized_ip, summary)
         previous = conn.execute(
             "SELECT status FROM assets WHERE ip_address = ?", (normalized_ip,)
         ).fetchone()
@@ -1053,7 +1064,22 @@ def update_asset_ports(
             )
         _prune_change_history(conn)
         _prune_service_findings(conn)
-
+        if actor_role is not None:
+            _insert_audit_event(
+                conn,
+                actor_role,
+                "port_audit",
+                normalized_ip,
+                "completed",
+                summary,
+                actor_id=actor_id,
+                auth_method=auth_method,
+                request_id=request_id,
+            )
+            _prune_audit_log(conn)
+    if actor_role is not None:
+        _invalidate_audit_readiness_cache()
+    return scan_run_id
 
 def record_audit_event(
     actor_role: str,
