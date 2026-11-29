@@ -61,7 +61,7 @@ jobs:
           set -e
 
           if [[ ! -s "${report_tmp}" || "${audit_exit}" -gt 2 ]]; then
-            printf '%s\\n' '{"ok":null,"status":"inconclusive","reason":"Audit helper exited without a valid JSON report."}' > branch-protection-report.json
+            printf '%s\n' '{"ok":null,"status":"inconclusive","reason":"Audit helper exited without a valid JSON report."}' > branch-protection-report.json
             audit_exit=2
           else
             mv "${report_tmp}" branch-protection-report.json
