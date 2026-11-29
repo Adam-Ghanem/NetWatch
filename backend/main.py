@@ -115,10 +115,10 @@ from inventory_store import (
     recent_scan_runs,
     recent_service_findings,
     record_audit_event,
+    record_host_check,
     record_network_scan,
     update_asset_context,
     update_asset_ports,
-    upsert_hosts,
     verify_audit_integrity,
 )
 from network_scanner import scan_network
@@ -1232,34 +1232,28 @@ def check_host(
     msg = (
         f"{result.notes}; latency={result.latency_ms}; ttl={result.ttl}; hostname={result.hostname}"
     )
-    scan_run_id = add_scan_run("host_profile", target, msg, status=status)
+    host_row = None
     if result.online:
-        upsert_hosts(
-            [
-                {
-                    "IP Address": result.ip_address,
-                    "Status": "Online",
-                    "Details": result.notes,
-                    "Hostname": result.hostname,
-                    "MAC Address": result.mac_address,
-                    "Manufacturer": result.manufacturer,
-                    "Device Name": result.device_name,
-                    "Device Type": result.device_type,
-                    "Device Family": result.device_family,
-                    "Identity Confidence": result.identity_confidence,
-                    "Identity Source": result.identity_source,
-                    "Randomized MAC": result.randomized_mac,
-                }
-            ],
-            source="host check",
-            scan_run_id=scan_run_id,
-        )
-    record_audit_event(
-        context.role,
-        "host_check",
+        host_row = {
+            "IP Address": target,
+            "Status": "Online",
+            "Details": result.notes,
+            "Hostname": result.hostname,
+            "MAC Address": result.mac_address,
+            "Manufacturer": result.manufacturer,
+            "Device Name": result.device_name,
+            "Device Type": result.device_type,
+            "Device Family": result.device_family,
+            "Identity Confidence": result.identity_confidence,
+            "Identity Source": result.identity_source,
+            "Randomized MAC": result.randomized_mac,
+        }
+    record_host_check(
         target,
-        "completed",
-        f"Status: {status}.",
+        msg,
+        status,
+        actor_role=context.role,
+        host_row=host_row,
         **context.audit_fields,
     )
     return result.__dict__

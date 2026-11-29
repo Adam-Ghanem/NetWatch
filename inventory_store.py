@@ -821,6 +821,68 @@ def upsert_hosts(
         _prune_change_history(conn)
 
 
+def record_host_check(
+    ip_address: str,
+    summary: str,
+    status: str,
+    *,
+    actor_role: str,
+    host_row: dict[str, object] | None = None,
+    actor_id: str = "",
+    auth_method: str = "",
+    request_id: str = "",
+) -> int:
+    """Persist a host profile, its asset observation, and audit event atomically."""
+    normalized = _normalize_ip(ip_address)
+    if normalized is None:
+        raise ValueError("Invalid host-check target.")
+    if status not in {"online", "offline"}:
+        raise ValueError("Host-check status must be online or offline.")
+    if (status == "online") != (host_row is not None):
+        raise ValueError("Online host checks require exactly one asset observation.")
+
+    init_db()
+    with _connect() as conn:
+        scan_run_id = _insert_scan_run(
+            conn,
+            "host_profile",
+            normalized,
+            summary,
+            status=status,
+        )
+        if host_row is not None:
+            row = dict(host_row)
+            row["IP Address"] = normalized
+            row["Status"] = "Online"
+            details = str(row.get("Details", ""))
+            _upsert_observed_asset(
+                conn,
+                normalized,
+                "Online",
+                details,
+                "host check",
+                scan_run_id,
+                identity=row,
+            )
+            _prune_change_history(conn)
+
+        _insert_audit_event(
+            conn,
+            actor_role,
+            "host_check",
+            normalized,
+            "completed",
+            f"Status: {status}.",
+            actor_id=actor_id,
+            auth_method=auth_method,
+            request_id=request_id,
+        )
+        _prune_audit_log(conn)
+
+    _invalidate_audit_readiness_cache()
+    return scan_run_id
+
+
 def record_network_scan(cidr: str, host_rows: Iterable[dict]) -> NetworkChangeSummary:
     """Persist one normalized IPv4 or IPv6 network snapshot and calculate transitions."""
     init_db()

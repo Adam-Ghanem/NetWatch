@@ -12,6 +12,7 @@ This document records the defensive controls used in NetWatch.
 - Scheduled policies accept only the same validated private CIDRs and have a 15-minute minimum interval.
 - Policy scope is immutable after Admin approval; changed scope requires a new approval record.
 - Scheduled execution is opt-in and shares the normal scan semaphore.
+- Authorized single-host checks persist their scan-run row, online asset observation, and HMAC audit event in one SQLite transaction. An audit append failure rolls back all local persistence; the ICMP probe occurs before that transaction and cannot be undone.
 - Active bounded maintenance windows are checked before scheduler claims and manual policy runs.
 
 ## API boundary

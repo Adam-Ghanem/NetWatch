@@ -13,6 +13,7 @@ import inventory_store
 import operations_store
 from ai_advisor import AIProviderResult, IntelligenceBrief, safety_identifier
 from enterprise_auth import OIDCAuthenticationError, OIDCIdentity
+from host_profiler import HostProfile
 from inventory_store import NetworkChangeSummary
 
 TEST_API_KEY = "test-secret-with-at-least-32-characters"
@@ -38,6 +39,27 @@ def _client(monkeypatch, tmp_path: Path) -> TestClient:
     monkeypatch.setattr(inventory_store, "DATA_DIR", tmp_path)
     monkeypatch.setattr(inventory_store, "DB_FILE", tmp_path / "netwatch.db")
     return TestClient(api.app, base_url="http://127.0.0.1")
+
+
+def _online_host_profile() -> HostProfile:
+    return HostProfile(
+        ip_address="192.168.1.50",
+        address_family="ipv4",
+        hostname="test-host.local",
+        online=True,
+        latency_ms=1.25,
+        ttl=64,
+        os_hint="Linux/Unix or network device",
+        notes="Mocked ICMP response",
+        mac_address="02:00:00:00:00:50",
+        manufacturer="Test Vendor",
+        device_name="Test Device",
+        device_type="Network device",
+        device_family="Network",
+        identity_confidence="high",
+        identity_source="neighbor_table",
+        randomized_mac=False,
+    )
 
 
 def test_dashboard_is_served_with_security_headers(monkeypatch, tmp_path):
@@ -195,6 +217,68 @@ def test_scan_requires_explicit_authorization(monkeypatch, tmp_path):
             json={"cidr": "192.168.1.0/30", "authorized": False},
         )
     assert response.status_code == 403
+
+
+def test_authorized_host_check_commits_scan_asset_and_audit_together(
+    monkeypatch,
+    tmp_path,
+):
+    monkeypatch.setattr(api, "profile_host", lambda _: _online_host_profile())
+
+    with _client(monkeypatch, tmp_path) as client:
+        response = client.post(
+            "/api/scan/host",
+            headers=API_HEADERS,
+            json={"ip": "192.168.1.50", "authorized": True},
+        )
+
+    assert response.status_code == 200
+    with sqlite3.connect(tmp_path / "netwatch.db") as conn:
+        scan = conn.execute("SELECT scan_type, target, status FROM scan_runs").fetchone()
+        asset = conn.execute("SELECT ip_address, status, details FROM assets").fetchone()
+        audit = conn.execute("""
+            SELECT action, target, outcome, actor_role, actor_id, auth_method, details
+            FROM audit_log
+            """).fetchone()
+
+    assert scan == ("host_profile", "192.168.1.50", "online")
+    assert asset == ("192.168.1.50", "Online", "Mocked ICMP response")
+    assert audit == (
+        "host_check",
+        "192.168.1.50",
+        "completed",
+        "admin",
+        "shared-key:admin",
+        "api_key",
+        "Status: online.",
+    )
+
+
+def test_host_check_rolls_back_scan_and_asset_when_audit_append_fails(
+    monkeypatch,
+    tmp_path,
+):
+    monkeypatch.setattr(api, "profile_host", lambda _: _online_host_profile())
+    original_insert = inventory_store._insert_audit_event
+
+    def fail_after_audit_insert(conn, *args, **kwargs):
+        original_insert(conn, *args, **kwargs)
+        raise inventory_store.AuditIntegrityError("injected audit append failure")
+
+    monkeypatch.setattr(inventory_store, "_insert_audit_event", fail_after_audit_insert)
+
+    with _client(monkeypatch, tmp_path) as client:
+        response = client.post(
+            "/api/scan/host",
+            headers=API_HEADERS,
+            json={"ip": "192.168.1.50", "authorized": True},
+        )
+
+    assert response.status_code == 503
+    with sqlite3.connect(tmp_path / "netwatch.db") as conn:
+        assert conn.execute("SELECT COUNT(*) FROM scan_runs").fetchone()[0] == 0
+        assert conn.execute("SELECT COUNT(*) FROM assets").fetchone()[0] == 0
+        assert conn.execute("SELECT COUNT(*) FROM audit_log").fetchone()[0] == 0
 
 
 def test_authorized_scan_uses_validated_target(monkeypatch, tmp_path):
