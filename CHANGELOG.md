@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Hardened offline backup verification for schema 7+ by requiring the audit-chain checkpoint schema and checking that its stored head matches the latest protected audit event; cryptographic HMAC verification remains an application/key-backed restore check.
+- Extended schema 7+ offline audit checks to validate the full structural hash-link sequence, reject legacy rows after protected events, and preserve legacy-prefix compatibility; HMAC verification remains key-backed.
 - Hardened offline SQLite backup verification: fail closed on missing required tables, invalid schema versions and foreign-key violations; add SHA-256 fingerprint and optional independently trusted digest comparison.
 - Added regression tests for incomplete/invalid snapshots, tampered digests, orphaned records, and reserved filename characters, plus an operator recovery-verification runbook.
 
