@@ -401,7 +401,7 @@ def test_api_get_rejects_redirects_without_following_or_forwarding_credentials(m
     ]
     assert len(redirect_handlers) == 1
     handler: urllib.request.HTTPRedirectHandler = redirect_handlers[0]
-    assert isinstance(handler, audit._RejectRedirects)
+    assert handler.__class__ is audit._RejectRedirects
     assert (
         handler.redirect_request(
             urllib.request.Request("https://api.github.com/repos/owner/repo"),
