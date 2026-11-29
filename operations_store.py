@@ -728,8 +728,14 @@ def claim_due_scan_policies(
     return [_policy_record(row) for row in claimed if row is not None]
 
 
-def complete_scan_policy(policy_id: int, *, status: str, summary: str) -> dict[str, Any]:
-    _, connect = _database_modules()
+def complete_scan_policy(
+    policy_id: int,
+    *,
+    status: str,
+    summary: str,
+    audit_context: dict[str, str] | None = None,
+) -> dict[str, Any]:
+    inventory_store, connect = _database_modules()
     normalized_status = _clean(status, 40)
     normalized_summary = _clean(summary, 1_000)
     with connect() as conn:
@@ -744,8 +750,22 @@ def complete_scan_policy(policy_id: int, *, status: str, summary: str) -> dict[s
         if cursor.rowcount == 0:
             raise KeyError(policy_id)
         row = conn.execute("SELECT * FROM scan_policies WHERE id = ?", (policy_id,)).fetchone()
-    if row is None:
-        raise RuntimeError("The scan policy result was saved but could not be reloaded.")
+        if row is None:
+            raise RuntimeError("The scan policy result was saved but could not be reloaded.")
+        if audit_context is not None:
+            inventory_store.record_audit_event_in_transaction(
+                conn,
+                str(audit_context["actor_role"]),
+                str(audit_context["action"]),
+                str(row["cidr"]),
+                normalized_status,
+                normalized_summary,
+                actor_id=audit_context.get("actor_id", ""),
+                auth_method=audit_context.get("auth_method", ""),
+                request_id=audit_context.get("request_id", ""),
+            )
+    if audit_context is not None:
+        inventory_store._invalidate_audit_readiness_cache()
     return _policy_record(row)
 
 
