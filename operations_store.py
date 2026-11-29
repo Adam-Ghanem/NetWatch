@@ -392,6 +392,34 @@ def _maintenance_record(row: sqlite3.Row, *, now: str) -> dict[str, Any]:
     return item
 
 
+def _record_maintenance_audit(
+    inventory_store: Any,
+    conn: sqlite3.Connection,
+    window: sqlite3.Row,
+    *,
+    action: str,
+    audit_context: dict[str, str] | None,
+) -> None:
+    if audit_context is None:
+        return
+    details = (
+        f"Maintenance window {window['name']} saved; enabled={bool(window['enabled'])}."
+        if action == "maintenance_window_created"
+        else f"Maintenance window {window['name']} enabled={bool(window['enabled'])}."
+    )
+    inventory_store.record_audit_event_in_transaction(
+        conn,
+        str(audit_context["actor_role"]),
+        action,
+        str(window["policy_cidr"] or "all approved scan policies"),
+        "completed",
+        details,
+        actor_id=audit_context.get("actor_id", ""),
+        auth_method=audit_context.get("auth_method", ""),
+        request_id=audit_context.get("request_id", ""),
+    )
+
+
 def create_maintenance_window(
     *,
     name: str,
@@ -401,8 +429,9 @@ def create_maintenance_window(
     policy_id: int | None,
     enabled: bool,
     created_by: str,
+    audit_context: dict[str, str] | None = None,
 ) -> dict[str, Any]:
-    _, connect = _database_modules()
+    inventory_store, connect = _database_modules()
     window_name = _clean(name, 120)
     if len(window_name) < 3:
         raise ValueError("Maintenance window name must contain at least 3 characters.")
@@ -459,8 +488,17 @@ def create_maintenance_window(
             """,
             (window_id,),
         ).fetchone()
-    if row is None:
-        raise RuntimeError("The maintenance window was saved but could not be reloaded.")
+        if row is None:
+            raise RuntimeError("The maintenance window was saved but could not be reloaded.")
+        _record_maintenance_audit(
+            inventory_store,
+            conn,
+            row,
+            action="maintenance_window_created",
+            audit_context=audit_context,
+        )
+    if audit_context is not None:
+        inventory_store._invalidate_audit_readiness_cache()
     return _maintenance_record(row, now=now)
 
 
@@ -517,8 +555,9 @@ def set_maintenance_window_enabled(
     window_id: int,
     *,
     enabled: bool,
+    audit_context: dict[str, str] | None = None,
 ) -> dict[str, Any]:
-    _, connect = _database_modules()
+    inventory_store, connect = _database_modules()
     now = _utc_now()
     with connect() as conn:
         cursor = conn.execute(
@@ -536,8 +575,17 @@ def set_maintenance_window_enabled(
             """,
             (window_id,),
         ).fetchone()
-    if row is None:
-        raise RuntimeError("The maintenance window was updated but could not be reloaded.")
+        if row is None:
+            raise RuntimeError("The maintenance window was updated but could not be reloaded.")
+        _record_maintenance_audit(
+            inventory_store,
+            conn,
+            row,
+            action="maintenance_window_updated",
+            audit_context=audit_context,
+        )
+    if audit_context is not None:
+        inventory_store._invalidate_audit_readiness_cache()
     return _maintenance_record(row, now=now)
 
 
