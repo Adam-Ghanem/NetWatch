@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Require literal JSON booleans for both dry-run mode and confirmation on destructive retention cleanup; reject coercible values before cleanup and cover the boundary with API regressions.
+- Require literal JSON booleans for destructive retention cleanup mode and confirmation, and literal JSON integers for its optional age and row-limit inputs; reject coercible values before cleanup and cover each boundary with API regressions.
 
 - Upgraded `cryptography` to 50.0.0 to resolve the dependency vulnerability identified by the security audit.
 - Added a protected per-asset evidence timeline API and Inventory dashboard panel combining discovery changes, direct checks, and network observations with IPv4 validation and bounded limits.
