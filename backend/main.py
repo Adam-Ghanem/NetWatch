@@ -929,6 +929,13 @@ def _run_scan_policy(
 ) -> dict[str, Any]:
     policy_id = int(policy["id"])
     target = str(policy["cidr"])
+    audit_context = {
+        "actor_role": actor_role,
+        "action": action,
+        "actor_id": actor_id,
+        "auth_method": auth_method,
+        "request_id": request_id,
+    }
     try:
         result = _execute_network_scan(
             target,
@@ -940,30 +947,20 @@ def _run_scan_policy(
         )
     except HTTPException as exc:
         status = "deferred" if exc.status_code == 429 else "failed"
-        complete_scan_policy(policy_id, status=status, summary=str(exc.detail))
-        record_audit_event(
-            actor_role,
-            action,
-            target,
-            status,
-            str(exc.detail),
-            actor_id=actor_id,
-            auth_method=auth_method,
-            request_id=request_id,
+        complete_scan_policy(
+            policy_id,
+            status=status,
+            summary=str(exc.detail),
+            audit_context=audit_context,
         )
         raise
     except Exception as exc:
         summary = f"Scanner failed with {type(exc).__name__}."
-        complete_scan_policy(policy_id, status="failed", summary=summary)
-        record_audit_event(
-            actor_role,
-            action,
-            target,
-            "failed",
-            summary,
-            actor_id=actor_id,
-            auth_method=auth_method,
-            request_id=request_id,
+        complete_scan_policy(
+            policy_id,
+            status="failed",
+            summary=summary,
+            audit_context=audit_context,
         )
         raise
     complete_scan_policy(policy_id, status="completed", summary=result["summary"])
