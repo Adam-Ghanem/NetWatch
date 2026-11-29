@@ -1301,6 +1301,34 @@ def test_retention_cleanup_rejects_coercible_dry_run_before_cleanup(monkeypatch,
     assert response.status_code == 422
 
 
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("older_than_days", True),
+        ("older_than_days", 1.0),
+        ("older_than_days", "30"),
+        ("max_rows", 100.0),
+        ("max_rows", "100"),
+    ],
+)
+def test_retention_cleanup_rejects_coercible_integer_options_before_cleanup(
+    monkeypatch, tmp_path, field, value
+):
+    def unexpected_cleanup(**_kwargs):
+        pytest.fail("Retention cleanup must not run for a non-integer option")
+
+    monkeypatch.setattr(api, "cleanup_retention", unexpected_cleanup)
+    payload = {"dry_run": False, "confirmed": True, field: value}
+    with _client(monkeypatch, tmp_path) as client:
+        response = client.post(
+            "/api/retention/cleanup",
+            headers=API_HEADERS,
+            json=payload,
+        )
+
+    assert response.status_code == 422
+
+
 def test_retention_cleanup_accepts_literal_boolean_confirmation(monkeypatch, tmp_path):
     calls = []
 
