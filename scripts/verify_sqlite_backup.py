@@ -209,11 +209,10 @@ def verify(
                         "Audit chain checkpoint is missing for the latest protected audit event."
                     )
                 latest_event_id, latest_event_hash = protected_head
-                try:
-                    checkpoint_id = int(state[0])
-                    checkpoint_event_id = int(state[1])
-                except (TypeError, ValueError, OverflowError) as exc:
-                    raise ValueError("Audit chain checkpoint is malformed.") from exc
+                checkpoint_id = state[0]
+                checkpoint_event_id = state[1]
+                if type(checkpoint_id) is not int or type(checkpoint_event_id) is not int:
+                    raise ValueError("Audit chain checkpoint is malformed.")
 
                 checkpoint_hash = state[2]
                 checkpoint_hmac = state[3]

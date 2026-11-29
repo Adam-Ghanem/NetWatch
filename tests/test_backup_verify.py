@@ -533,3 +533,16 @@ def test_backup_streams_audit_events_without_fetchall(tmp_path, monkeypatch):
     report = verify(path, expected_schema=7)
 
     assert report["audit_chain_head_consistent"] is True
+
+
+def test_backup_rejects_fractional_audit_checkpoint_event_id(tmp_path):
+    path = tmp_path / "fractional-audit-checkpoint.sqlite3"
+    _backup(path, schema=7)
+    _insert_audit_checkpoint(path)
+    with sqlite3.connect(path) as connection:
+        connection.execute(
+            "UPDATE audit_chain_state SET last_event_id = 1.5 WHERE id = 1"
+        )
+
+    with pytest.raises(ValueError, match="Audit chain checkpoint is malformed"):
+        verify(path, expected_schema=7)
