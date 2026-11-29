@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Require integer-typed values for AI evidence and provider usage counters; ignore booleans, floats, and strings rather than coercing them into misleading metrics.
+- Preserve malformed AI case-overdue flags as unknown instead of treating truthy strings or numbers as overdue.
 
 - Upgraded `cryptography` to 50.0.0 to resolve the dependency vulnerability identified by the security audit.
 - Added a protected per-asset evidence timeline API and Inventory dashboard panel combining discovery changes, direct checks, and network observations with IPv4 validation and bounded limits.

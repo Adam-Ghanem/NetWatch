@@ -129,6 +129,11 @@ def _bounded_int(value: Any, *, maximum: int = 1_000_000) -> int:
     return max(0, min(value, maximum))
 
 
+def _strict_bool(value: Any) -> bool | None:
+    """Keep malformed boolean evidence unknown instead of coercing truthy values."""
+    return value if type(value) is bool else None
+
+
 def build_deidentified_snapshot(
     *,
     inventory_rows: list[dict[str, Any]],
@@ -163,7 +168,7 @@ def build_deidentified_snapshot(
                 "status": status if status in _STATUSES else "open",
                 "category": category if category in _CASE_CATEGORIES else "other",
                 "occurrences": max(1, _bounded_int(row.get("occurrence_count"), maximum=100_000)),
-                "overdue": bool(row.get("overdue", False)),
+                "overdue": _strict_bool(row.get("overdue")),
             }
         )
 

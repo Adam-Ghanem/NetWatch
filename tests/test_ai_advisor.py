@@ -153,6 +153,50 @@ def test_deidentified_snapshot_ignores_coercible_non_integer_evidence():
     assert snapshot["operations"]["overdue_cases"] == 0
 
 
+@pytest.mark.parametrize("malformed", ["false", "0", 0, 1, 1.0, [], {}, None])
+def test_deidentified_snapshot_keeps_malformed_overdue_evidence_unknown(malformed):
+    snapshot = build_deidentified_snapshot(
+        inventory_rows=[],
+        port_rows=[],
+        alert_rows=[
+            {
+                "id": 1,
+                "severity": "High",
+                "status": "open",
+                "category": "asset_not_observed",
+                "occurrence_count": 1,
+                "overdue": malformed,
+            }
+        ],
+        change_rows=[],
+        operation_metrics={},
+    )
+
+    assert snapshot["cases"]["top_cases"][0]["overdue"] is None
+
+
+def test_deidentified_snapshot_preserves_literal_overdue_booleans():
+    for value in (True, False):
+        snapshot = build_deidentified_snapshot(
+            inventory_rows=[],
+            port_rows=[],
+            alert_rows=[
+                {
+                    "id": 1,
+                    "severity": "High",
+                    "status": "open",
+                    "category": "asset_not_observed",
+                    "occurrence_count": 1,
+                    "overdue": value,
+                }
+            ],
+            change_rows=[],
+            operation_metrics={},
+        )
+
+        assert snapshot["cases"]["top_cases"][0]["overdue"] is value
+
+
 def test_openai_request_is_bounded_structured_and_stateless():
     snapshot = _snapshot()
     payload = build_openai_request_payload(

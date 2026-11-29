@@ -52,7 +52,9 @@ closed. Existing OpenAI installations continue to use OpenAI by default.
   containers and non-object top-level JSON payloads are rejected at the parser
   boundary. Numeric evidence and provider usage counters accept only actual integer
   values; booleans, floats, and strings are ignored rather than coerced into misleading
-  metrics or interrupting local analysis.
+  metrics or interrupting local analysis. Boolean evidence fields are accepted only
+  as actual booleans; malformed case-overdue flags remain unknown (`null`) rather
+  than being inferred from truthy strings or numbers.
 - No provider has network scan, shell or remediation tools.
 - The app enforces rate/concurrency/time limits, daily AI budgets and
   provider/model-specific caching. Configure spend/rate caps at the provider.
