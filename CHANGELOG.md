@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Commit authorized host-check history, online asset identity, and HMAC audit evidence in one SQLite transaction; roll back all local persistence if audit append fails.
 
 - Upgraded `cryptography` to 50.0.0 to resolve the dependency vulnerability identified by the security audit.
 - Added a protected per-asset evidence timeline API and Inventory dashboard panel combining discovery changes, direct checks, and network observations with IPv4 validation and bounded limits.
