@@ -235,6 +235,109 @@ def test_authorized_scan_uses_validated_target(monkeypatch, tmp_path):
     assert payload["changes"]["total_changes"] == 1
 
 
+def test_network_scan_commits_snapshot_and_audit_together(monkeypatch, tmp_path):
+    row = {
+        "IP Address": "192.168.1.1",
+        "Status": "Online",
+        "Details": "mock authorized observation",
+    }
+    monkeypatch.setattr(api, "scan_network", lambda _: [row])
+    monkeypatch.setattr(
+        api,
+        "create_alerts_for_changes",
+        lambda _: operations_store.AlertChangeSummary(created=1),
+    )
+
+    with _client(monkeypatch, tmp_path) as client:
+        response = client.post(
+            "/api/scan/network",
+            headers=API_HEADERS,
+            json={"cidr": "192.168.1.1/30", "authorized": True},
+        )
+
+    assert response.status_code == 200
+    assert response.json()["alerts_created"] == 1
+    with sqlite3.connect(tmp_path / "netwatch.db") as conn:
+        scan = conn.execute(
+            "SELECT scan_type, target, summary FROM scan_runs"
+        ).fetchone()
+        asset = conn.execute(
+            "SELECT ip_address, status FROM assets"
+        ).fetchone()
+        observation = conn.execute(
+            "SELECT scan_run_id, ip_address, observed FROM network_observations"
+        ).fetchone()
+        audit = conn.execute(
+            """
+            SELECT action, target, outcome, actor_role, actor_id,
+                   auth_method, request_id, details
+            FROM audit_log
+            """
+        ).fetchone()
+
+    assert scan is not None
+    assert scan[:2] == ("network", "192.168.1.0/30")
+    assert scan[2] == "1 online host(s); 1 new, 0 returned, 0 not observed"
+    assert asset == ("192.168.1.1", "Online")
+    assert observation == (1, "192.168.1.1", 1)
+    assert audit is not None
+    assert audit[:6] == (
+        "network_scan",
+        "192.168.1.0/30",
+        "completed",
+        "admin",
+        "shared-key:admin",
+        "api_key",
+    )
+    assert len(audit[6]) == 32
+    assert audit[7] == scan[2]
+
+
+def test_network_scan_rolls_back_snapshot_and_skips_alerts_on_audit_failure(
+    monkeypatch,
+    tmp_path,
+):
+    row = {
+        "IP Address": "192.168.1.1",
+        "Status": "Online",
+        "Details": "mock authorized observation",
+    }
+    monkeypatch.setattr(api, "scan_network", lambda _: [row])
+    original_insert = inventory_store._insert_audit_event
+
+    def fail_after_audit_insert(conn, *args, **kwargs):
+        original_insert(conn, *args, **kwargs)
+        raise inventory_store.AuditIntegrityError("synthetic audit append failure")
+
+    monkeypatch.setattr(inventory_store, "_insert_audit_event", fail_after_audit_insert)
+    alert_calls: list[NetworkChangeSummary] = []
+
+    def record_alert_call(changes: NetworkChangeSummary):
+        alert_calls.append(changes)
+        return operations_store.AlertChangeSummary()
+
+    monkeypatch.setattr(api, "create_alerts_for_changes", record_alert_call)
+
+    with _client(monkeypatch, tmp_path) as client:
+        response = client.post(
+            "/api/scan/network",
+            headers=API_HEADERS,
+            json={"cidr": "192.168.1.1/30", "authorized": True},
+        )
+
+    assert response.status_code == 503
+    with sqlite3.connect(tmp_path / "netwatch.db") as conn:
+        counts = (
+            conn.execute("SELECT COUNT(*) FROM scan_runs").fetchone()[0],
+            conn.execute("SELECT COUNT(*) FROM assets").fetchone()[0],
+            conn.execute("SELECT COUNT(*) FROM network_observations").fetchone()[0],
+            conn.execute("SELECT COUNT(*) FROM audit_log").fetchone()[0],
+        )
+
+    assert counts == (0, 0, 0, 0)
+    assert alert_calls == []
+
+
 def test_change_and_observation_endpoints_return_saved_evidence(monkeypatch, tmp_path):
     monkeypatch.setattr(inventory_store, "DATA_DIR", tmp_path)
     monkeypatch.setattr(inventory_store, "DB_FILE", tmp_path / "netwatch.db")
