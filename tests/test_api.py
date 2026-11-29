@@ -1199,12 +1199,10 @@ def test_port_audit_commits_scan_findings_and_audit_together(monkeypatch, tmp_pa
             json={"ip": target, "authorized": True},
         )
         with sqlite3.connect(inventory_store.DB_FILE) as conn:
-            audit = conn.execute(
-                """
+            audit = conn.execute("""
                 SELECT actor_role, action, target, outcome, details
                 FROM audit_log WHERE action = 'port_audit'
-                """
-            ).fetchone()
+                """).fetchone()
             scan_run = conn.execute(
                 "SELECT target, summary FROM scan_runs WHERE scan_type = 'ports'"
             ).fetchone()
@@ -1223,9 +1221,7 @@ def test_port_audit_commits_scan_findings_and_audit_together(monkeypatch, tmp_pa
     assert finding_count == 1
 
 
-def test_port_audit_rolls_back_scan_findings_and_audit_on_audit_failure(
-    monkeypatch, tmp_path
-):
+def test_port_audit_rolls_back_scan_findings_and_audit_on_audit_failure(monkeypatch, tmp_path):
     target = "192.168.1.10"
     ports = [
         {
