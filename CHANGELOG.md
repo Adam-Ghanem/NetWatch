@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Require literal JSON integers for traffic-capture budgets/filters, nested flow limits, scan-policy intervals, and maintenance-window policy references; reject booleans, floats, and numeric strings before side effects, with API regression coverage.
+
 - Require literal JSON booleans for destructive retention cleanup mode and confirmation, and literal JSON integers for its optional age and row-limit inputs; reject coercible values before cleanup and cover each boundary with API regressions.
 
 - Upgraded `cryptography` to 50.0.0 to resolve the dependency vulnerability identified by the security audit.
