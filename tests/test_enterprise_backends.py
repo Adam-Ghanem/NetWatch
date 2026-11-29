@@ -189,3 +189,20 @@ def test_local_outbox_ignores_unselected_external_destinations(monkeypatch):
     assert probe["configured"] is False
     assert probe["ready"] is True
     assert probe["blockers"] == []
+
+
+
+def test_unimplemented_pubsub_invalidates_local_readiness(monkeypatch):
+    monkeypatch.setenv("NETWATCH_ENTERPRISE_MODE", "single_tenant")
+    monkeypatch.setenv("NETWATCH_EVENT_SINK", "pubsub")
+    monkeypatch.setenv("NETWATCH_PUBSUB_TOPIC", "projects/example/topics/events")
+
+    status = enterprise_runtime.enterprise_readiness()
+
+    assert status["status"] == "not_ready"
+    assert status["capabilities"]["configuration_valid"] is False
+    assert "backend_configuration_invalid" in status["capabilities"]["blockers"]
+    assert (
+        "NETWATCH_PUBSUB_ADAPTER_not_implemented"
+        in status["capabilities"]["backend_probes"]["blockers"]
+    )
