@@ -171,9 +171,8 @@ def verify(
                             "Audit chain checkpoint exists without a protected latest audit event."
                         )
                 else:
-                    if (
-                        len(latest_event_hash) != 64
-                        or any(char not in "0123456789abcdef" for char in latest_event_hash)
+                    if len(latest_event_hash) != 64 or any(
+                        char not in "0123456789abcdef" for char in latest_event_hash
                     ):
                         raise ValueError("Latest audit event hash is malformed.")
                     if state is None:
