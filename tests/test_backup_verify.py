@@ -63,7 +63,7 @@ def test_backup_verification_is_read_only_and_checks_schema(tmp_path):
     counts = report["counts"]
     assert isinstance(counts, dict)
     assert counts["assets"] == 1
-    assert set(counts) == set(TABLES)
+    assert set(counts) == set(TABLES) | {"audit_chain_state"}
     assert report["read_only"] is True
     assert path.read_bytes() == original
 
@@ -295,13 +295,14 @@ def _insert_audit_checkpoint(
     *,
     event_id=1,
     event_hash="a" * 64,
+    previous_hash="0" * 64,
     checkpoint_event_id=1,
     checkpoint_hash=None,
 ):
     with sqlite3.connect(path) as connection:
         connection.execute(
-            "INSERT INTO audit_log (id, event_hash) VALUES (?, ?)",
-            (event_id, event_hash),
+            "INSERT INTO audit_log (id, previous_hash, event_hash) VALUES (?, ?, ?)",
+            (event_id, previous_hash, event_hash),
         )
         connection.execute(
             "INSERT INTO audit_chain_state "
@@ -354,8 +355,8 @@ def test_backup_rejects_missing_checkpoint_for_protected_audit_event(tmp_path):
     _backup(path, schema=7)
     with sqlite3.connect(path) as connection:
         connection.execute(
-            "INSERT INTO audit_log (id, event_hash) VALUES (1, ?)",
-            ("a" * 64,),
+            "INSERT INTO audit_log (id, previous_hash, event_hash) VALUES (1, ?, ?)",
+            ("0" * 64, "a" * 64),
         )
 
     with pytest.raises(ValueError, match="checkpoint is missing"):
@@ -379,6 +380,77 @@ def test_backup_rejects_stale_audit_chain_checkpoint(
 
     with pytest.raises(ValueError, match="does not match the latest audit event"):
         verify(path, expected_schema=7)
+
+
+def test_backup_rejects_broken_audit_hash_link_before_latest_checkpoint(tmp_path):
+    path = tmp_path / "broken-audit-link.sqlite3"
+    _backup(path, schema=7)
+    with sqlite3.connect(path) as connection:
+        connection.executemany(
+            "INSERT INTO audit_log (id, previous_hash, event_hash) VALUES (?, ?, ?)",
+            [(1, "0" * 64, "a" * 64), (2, "c" * 64, "b" * 64)],
+        )
+        connection.execute(
+            "INSERT INTO audit_chain_state "
+            "(id, last_event_id, last_event_hash, state_hmac, updated_at) "
+            "VALUES (1, 2, ?, ?, ?)",
+            ("b" * 64, "d" * 64, "2026-11-29T00:00:00Z"),
+        )
+
+    with pytest.raises(ValueError, match="hash chain linkage"):
+        verify(path, expected_schema=7)
+
+
+def test_backup_rejects_malformed_intermediate_audit_hash(tmp_path):
+    path = tmp_path / "malformed-intermediate-audit-hash.sqlite3"
+    _backup(path, schema=7)
+    with sqlite3.connect(path) as connection:
+        connection.executemany(
+            "INSERT INTO audit_log (id, previous_hash, event_hash) VALUES (?, ?, ?)",
+            [(1, "0" * 64, "not-a-digest"), (2, "not-a-digest", "b" * 64)],
+        )
+        connection.execute(
+            "INSERT INTO audit_chain_state "
+            "(id, last_event_id, last_event_hash, state_hmac, updated_at) "
+            "VALUES (1, 2, ?, ?, ?)",
+            ("b" * 64, "d" * 64, "2026-11-29T00:00:00Z"),
+        )
+
+    with pytest.raises(ValueError, match="Audit event hash is malformed"):
+        verify(path, expected_schema=7)
+
+
+def test_backup_rejects_legacy_audit_event_after_protected_event(tmp_path):
+    path = tmp_path / "legacy-after-protected-audit.sqlite3"
+    _backup(path, schema=7)
+    with sqlite3.connect(path) as connection:
+        connection.executemany(
+            "INSERT INTO audit_log (id, previous_hash, event_hash) VALUES (?, ?, ?)",
+            [(1, "0" * 64, "a" * 64), (2, "", "")],
+        )
+
+    with pytest.raises(ValueError, match="Legacy audit event follows"):
+        verify(path, expected_schema=7)
+
+
+def test_backup_accepts_legacy_prefix_before_protected_audit_chain(tmp_path):
+    path = tmp_path / "legacy-prefix-audit.sqlite3"
+    _backup(path, schema=7)
+    with sqlite3.connect(path) as connection:
+        connection.executemany(
+            "INSERT INTO audit_log (id, previous_hash, event_hash) VALUES (?, ?, ?)",
+            [(1, "", ""), (2, "0" * 64, "a" * 64)],
+        )
+        connection.execute(
+            "INSERT INTO audit_chain_state "
+            "(id, last_event_id, last_event_hash, state_hmac, updated_at) "
+            "VALUES (1, 2, ?, ?, ?)",
+            ("a" * 64, "b" * 64, "2026-11-29T00:00:00Z"),
+        )
+
+    report = verify(path, expected_schema=7)
+
+    assert report["audit_chain_head_consistent"] is True
 
 
 def test_backup_rejects_checkpoint_without_latest_protected_event(tmp_path):
