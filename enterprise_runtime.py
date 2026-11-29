@@ -13,8 +13,10 @@ SUPPORTED_COORDINATION_BACKENDS = {"local", "redis"}
 SUPPORTED_OBJECT_BACKENDS = {"local", "s3"}
 
 
-def _value(name: str, default: str) -> str:
-    return os.getenv(name, default).strip().lower() or default
+def _backend_value(name: str, default: str) -> str:
+    """Use defaults only for absent selectors; explicit blanks stay invalid."""
+    raw = os.getenv(name)
+    return default if raw is None else raw.strip().lower()
 
 
 def enterprise_mode() -> str:
