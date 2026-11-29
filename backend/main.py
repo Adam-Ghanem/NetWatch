@@ -889,24 +889,18 @@ def _execute_network_scan(
 ) -> dict[str, Any]:
     with _scan_slot():
         results = scan_network(target)
-    changes = record_network_scan(target, results)
-    alert_summary = create_alerts_for_changes(changes)
-    alerts_created = alert_summary.created
-    alerts_refreshed = alert_summary.refreshed
-    details = (
-        f"{changes.summary}; {alerts_created} alert(s) created and "
-        f"{alerts_refreshed} deduplicated alert(s) refreshed"
-    )
-    record_audit_event(
-        actor_role,
-        action,
+    changes = record_network_scan(
         target,
-        "completed",
-        details,
+        results,
+        actor_role=actor_role,
+        audit_action=action,
         actor_id=actor_id,
         auth_method=auth_method,
         request_id=request_id,
     )
+    alert_summary = create_alerts_for_changes(changes)
+    alerts_created = alert_summary.created
+    alerts_refreshed = alert_summary.refreshed
     return {
         "target": target,
         "online_hosts": len(results),
