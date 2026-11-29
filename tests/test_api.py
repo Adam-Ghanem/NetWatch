@@ -1014,7 +1014,9 @@ def test_maintenance_window_update_rolls_back_when_audit_append_fails(
             original(conn, *args, **kwargs)
             raise RuntimeError("simulated maintenance audit failure")
 
-        monkeypatch.setattr(inventory_store, "record_audit_event_in_transaction", fail_after_append)
+        monkeypatch.setattr(
+            inventory_store, "record_audit_event_in_transaction", fail_after_append
+        )
         with pytest.raises(RuntimeError, match="simulated maintenance audit failure"):
             client.patch(
                 f"/api/maintenance-windows/{window_id}",
