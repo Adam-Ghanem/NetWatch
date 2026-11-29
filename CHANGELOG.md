@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Approved scan-policy creation and updates now commit with their audit-chain events in one SQLite transaction; audit append failures roll back the policy mutation.
+- Failed/deferred scan-policy run outcomes now commit with their audit event in one SQLite transaction; audit append failures preserve the previous policy status.
 
 - Maintenance-window creation and enable/disable changes now commit with their audit-chain event in one SQLite transaction; audit append failures roll back the operational change.
 
