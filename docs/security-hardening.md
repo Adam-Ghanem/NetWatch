@@ -25,6 +25,12 @@ This document records the defensive controls used in NetWatch.
 - Wildcard-only allowlists fall back to safe local defaults.
 - API write requests are limited to **256 KiB** before body parsing, including streamed requests without `Content-Length`. Offline PCAP/PCAPNG uploads retain their separate **32 MiB** ceiling. Over-limit requests return HTTP `413` and malformed or duplicate `Content-Length` headers return HTTP `400`. Production reverse proxies should enforce their own matching size and timeout limits, since upstream buffering can happen before the application receives data.
 
+## Numeric request validation
+
+- JSON-body resource and scope identifiers must be literal JSON integers; booleans, floating-point values (including integral floats), and numeric strings return HTTP `422` instead of being silently coerced.
+- This applies to live-capture duration, packet limits and port filters; nested flow minimum-byte/result limits; scheduled scan-policy intervals; maintenance-window policy references; and retention-cleanup age/row limits.
+- Validation happens before capture, policy persistence, or maintenance-window persistence. Existing integer inputs and configured bounds remain unchanged.
+
 ## UI safety
 
 The supported dashboard is the same-origin FastAPI frontend. Role keys stay in browser session storage, and approved network actions require server-enforced authorization. Historical Streamlit code remains in the source tree but is intentionally excluded from installation and Docker Compose: its published Pillow < 13 constraint prevents applying the critical fixes in Pillow 13.0.0. Do not run the legacy application or bypass the dependency audit until compatible patched upstream releases exist.
