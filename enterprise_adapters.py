@@ -155,8 +155,12 @@ class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
 
 def build_enterprise_adapters() -> dict[str, Any]:
     """Build configured adapters without making network calls."""
-    database = _selection("NETWATCH_DATABASE_BACKEND", "sqlite", {"sqlite", "postgresql"})
-    coordination = _selection("NETWATCH_COORDINATION_BACKEND", "local", {"local", "redis"})
+    database = _selection(
+        "NETWATCH_DATABASE_BACKEND", "sqlite", {"sqlite", "postgresql"}
+    )
+    coordination = _selection(
+        "NETWATCH_COORDINATION_BACKEND", "local", {"local", "redis"}
+    )
     objects = _selection("NETWATCH_OBJECT_STORAGE_BACKEND", "local", {"local", "s3"})
     event_sink = _selection(
         "NETWATCH_EVENT_SINK", "local_outbox", {"local_outbox", "https", "pubsub"}
