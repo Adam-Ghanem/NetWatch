@@ -112,3 +112,14 @@ JSON report for 30 days before failing the job on a noncompliant (exit 1) or
 inconclusive (exit 2) result. A compliant result exits successfully. No
 branch-protection settings, rulesets, refs, deployments, or network targets
 are modified.
+
+
+**Security prerequisite (verified 2026-11-29):** the current `main` branch is
+not protected. Do not create or add `NETWATCH_BRANCH_AUDIT_TOKEN` until an
+administrator enables and independently verifies required branch protection
+and review enforcement. This workflow executes repository code from `main`; a
+principal able to change that branch could otherwise alter the audit code to
+exfiltrate a repository secret. Until protection is established, leave the
+secret unset: the workflow records `skipped` and makes no policy API request.
+Even after protection is enabled, keep the token repository-scoped and
+read-only.

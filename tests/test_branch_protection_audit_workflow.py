@@ -61,3 +61,12 @@ def test_branch_protection_audit_runbook_documents_schedule_and_secret():
     assert "Administration: read" in docs
     assert "skipped" in docs
     assert "inconclusive" in docs
+
+
+def test_runbook_warns_against_adding_audit_secret_before_main_is_protected():
+    docs = (ROOT / "docs" / "github-branch-protection-audit.md").read_text(encoding="utf-8")
+
+    assert "current `main` branch is" in docs
+    assert "Do not create or add" in docs
+    assert "exfiltrate a repository secret" in docs
+    assert "leave the secret unset" in docs
