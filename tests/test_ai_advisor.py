@@ -128,6 +128,31 @@ def test_deidentified_snapshot_excludes_sensitive_inventory_fields():
     assert len(snapshot_hash(snapshot)) == 64
 
 
+def test_deidentified_snapshot_ignores_coercible_non_integer_evidence():
+    snapshot = build_deidentified_snapshot(
+        inventory_rows=[{"status": "Seen", "exposure_score": 14.0}],
+        port_rows=[{"Port": 445.0}, {"Port": "445"}],
+        alert_rows=[
+            {
+                "id": 7,
+                "severity": "High",
+                "status": "open",
+                "category": "asset_not_observed",
+                "occurrence_count": "3",
+                "overdue": False,
+            }
+        ],
+        change_rows=[],
+        operation_metrics={"open": "1", "overdue": 1.0},
+    )
+
+    assert snapshot["assets"]["maximum_exposure_score"] == 0
+    assert snapshot["service_exposure"]["services"] == []
+    assert snapshot["cases"]["top_cases"][0]["occurrences"] == 1
+    assert snapshot["operations"]["open_cases"] == 0
+    assert snapshot["operations"]["overdue_cases"] == 0
+
+
 def test_openai_request_is_bounded_structured_and_stateless():
     snapshot = _snapshot()
     payload = build_openai_request_payload(
@@ -396,7 +421,7 @@ def test_non_finite_provider_usage_counts_do_not_break_brief_parsing():
     assert result.output_tokens == 0
 
 
-@pytest.mark.parametrize("malformed", [True, 1.5])
+@pytest.mark.parametrize("malformed", [True, 1.5, 1.0, "321"])
 def test_non_integer_provider_usage_counts_are_ignored(malformed):
     result = parse_openai_response(
         {
