@@ -27,6 +27,14 @@ def _required_env(name: str) -> str:
     return value
 
 
+def _selection(name: str, default: str, allowed: set[str]) -> str:
+    raw = os.getenv(name)
+    value = default if raw is None else raw.strip().lower()
+    if value not in allowed:
+        raise EnterpriseAdapterUnavailable(f"{name} has an unsupported selection.")
+    return value
+
+
 @dataclass(frozen=True)
 class PostgresAdapter:
     url: str
@@ -147,10 +155,19 @@ class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
 
 def build_enterprise_adapters() -> dict[str, Any]:
     """Build configured adapters without making network calls."""
-    database = os.getenv("NETWATCH_DATABASE_BACKEND", "sqlite").strip().lower()
-    coordination = os.getenv("NETWATCH_COORDINATION_BACKEND", "local").strip().lower()
-    objects = os.getenv("NETWATCH_OBJECT_STORAGE_BACKEND", "local").strip().lower()
-    event_sink = os.getenv("NETWATCH_EVENT_SINK", "local_outbox").strip().lower()
+    database = _selection(
+        "NETWATCH_DATABASE_BACKEND", "sqlite", {"sqlite", "postgresql"}
+    )
+    coordination = _selection(
+        "NETWATCH_COORDINATION_BACKEND", "local", {"local", "redis"}
+    )
+    objects = _selection("NETWATCH_OBJECT_STORAGE_BACKEND", "local", {"local", "s3"})
+    event_sink = _selection(
+        "NETWATCH_EVENT_SINK", "local_outbox", {"local_outbox", "https", "pubsub"}
+    )
+    if event_sink == "pubsub":
+        raise EnterpriseAdapterUnavailable("Pub/Sub event sink adapter is not implemented.")
+
     adapters: dict[str, Any] = {}
     if database == "postgresql":
         adapters["database"] = PostgresAdapter(_required_env("NETWATCH_DATABASE_URL"))
