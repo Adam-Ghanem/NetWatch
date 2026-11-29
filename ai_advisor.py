@@ -123,11 +123,15 @@ def _count_choice(rows: list[dict[str, Any]], field: str, choices: set[str]) -> 
 
 
 def _bounded_int(value: Any, *, maximum: int = 1_000_000) -> int:
-    try:
-        parsed = int(value)
-    except (TypeError, ValueError):
+    if type(value) is not int:
+        # Evidence and provider counters must be integer-typed, never coerced.
         return 0
-    return max(0, min(parsed, maximum))
+    return max(0, min(value, maximum))
+
+
+def _strict_bool(value: Any) -> bool | None:
+    """Keep malformed boolean evidence unknown instead of coercing truthy values."""
+    return value if type(value) is bool else None
 
 
 def build_deidentified_snapshot(
@@ -164,7 +168,7 @@ def build_deidentified_snapshot(
                 "status": status if status in _STATUSES else "open",
                 "category": category if category in _CASE_CATEGORIES else "other",
                 "occurrences": max(1, _bounded_int(row.get("occurrence_count"), maximum=100_000)),
-                "overdue": bool(row.get("overdue", False)),
+                "overdue": _strict_bool(row.get("overdue")),
             }
         )
 
@@ -295,10 +299,21 @@ def _output_text(payload: dict[str, Any]) -> str:
     direct = payload.get("output_text")
     if isinstance(direct, str) and direct.strip():
         return direct
-    for item in payload.get("output", []):
+
+    output_items = payload.get("output", [])
+    if not isinstance(output_items, list):
+        raise AIProviderError(
+            "invalid_provider_response",
+            "The intelligence provider returned no usable structured output.",
+            http_status=502,
+        )
+    for item in output_items:
         if not isinstance(item, dict):
             continue
-        for content in item.get("content", []):
+        content_items = item.get("content", [])
+        if not isinstance(content_items, list):
+            continue
+        for content in content_items:
             if not isinstance(content, dict):
                 continue
             if content.get("type") == "refusal":
@@ -317,7 +332,13 @@ def _output_text(payload: dict[str, Any]) -> str:
     )
 
 
-def parse_openai_response(payload: dict[str, Any]) -> AIProviderResult:
+def parse_openai_response(payload: Any) -> AIProviderResult:
+    if not isinstance(payload, dict):
+        raise AIProviderError(
+            "invalid_provider_response",
+            "The intelligence provider returned an invalid response.",
+            http_status=502,
+        )
     try:
         brief = IntelligenceBrief.model_validate_json(_output_text(payload))
     except ValidationError as exc:
@@ -443,10 +464,4 @@ def request_intelligence_brief(
             "The intelligence provider returned an invalid response.",
             http_status=502,
         ) from exc
-    if not isinstance(payload, dict):
-        raise AIProviderError(
-            "invalid_provider_response",
-            "The intelligence provider returned an invalid response.",
-            http_status=502,
-        )
     return parse_openai_response(payload)
