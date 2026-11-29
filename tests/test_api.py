@@ -234,18 +234,12 @@ def test_authorized_host_check_commits_scan_asset_and_audit_together(
 
     assert response.status_code == 200
     with sqlite3.connect(tmp_path / "netwatch.db") as conn:
-        scan = conn.execute(
-            "SELECT scan_type, target, status FROM scan_runs"
-        ).fetchone()
-        asset = conn.execute(
-            "SELECT ip_address, status, details FROM assets"
-        ).fetchone()
-        audit = conn.execute(
-            """
+        scan = conn.execute("SELECT scan_type, target, status FROM scan_runs").fetchone()
+        asset = conn.execute("SELECT ip_address, status, details FROM assets").fetchone()
+        audit = conn.execute("""
             SELECT action, target, outcome, actor_role, actor_id, auth_method, details
             FROM audit_log
-            """
-        ).fetchone()
+            """).fetchone()
 
     assert scan == ("host_profile", "192.168.1.50", "online")
     assert asset == ("192.168.1.50", "Online", "Mocked ICMP response")
