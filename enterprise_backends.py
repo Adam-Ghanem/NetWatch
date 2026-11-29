@@ -46,10 +46,10 @@ def _dependency(name: str) -> bool:
 
 
 def probe_enterprise_backends() -> dict[str, Any]:
-    database = _env("NETWATCH_DATABASE_BACKEND").lower() or "sqlite"
-    coordination = _env("NETWATCH_COORDINATION_BACKEND").lower() or "local"
-    object_storage = _env("NETWATCH_OBJECT_STORAGE_BACKEND").lower() or "local"
-    event_sink = _env("NETWATCH_EVENT_SINK").lower() or "local_outbox"
+    database = _selection("NETWATCH_DATABASE_BACKEND", "sqlite")
+    coordination = _selection("NETWATCH_COORDINATION_BACKEND", "local")
+    object_storage = _selection("NETWATCH_OBJECT_STORAGE_BACKEND", "local")
+    event_sink = _selection("NETWATCH_EVENT_SINK", "local_outbox")
 
     postgres = BackendProbe(
         name="postgresql",
