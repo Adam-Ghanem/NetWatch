@@ -821,8 +821,17 @@ def upsert_hosts(
         _prune_change_history(conn)
 
 
-def record_network_scan(cidr: str, host_rows: Iterable[dict]) -> NetworkChangeSummary:
-    """Persist one normalized IPv4 or IPv6 network snapshot and calculate transitions."""
+def record_network_scan(
+    cidr: str,
+    host_rows: Iterable[dict],
+    *,
+    actor_role: str | None = None,
+    audit_action: str = "network_scan",
+    actor_id: str = "",
+    auth_method: str = "",
+    request_id: str = "",
+) -> NetworkChangeSummary:
+    """Persist one network snapshot and optional audit evidence atomically."""
     init_db()
     network = ipaddress.ip_network(cidr, strict=False)
 
@@ -914,6 +923,21 @@ def record_network_scan(cidr: str, host_rows: Iterable[dict]) -> NetworkChangeSu
         )
         conn.execute("UPDATE scan_runs SET summary = ? WHERE id = ?", (result.summary, scan_run_id))
         _prune_change_history(conn)
+        if actor_role is not None:
+            _insert_audit_event(
+                conn,
+                actor_role,
+                audit_action,
+                str(network),
+                "completed",
+                result.summary,
+                actor_id=actor_id,
+                auth_method=auth_method,
+                request_id=request_id,
+            )
+            _prune_audit_log(conn)
+    if actor_role is not None:
+        _invalidate_audit_readiness_cache()
     return result
 
 
