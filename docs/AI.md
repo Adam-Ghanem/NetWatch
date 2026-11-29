@@ -50,8 +50,9 @@ closed. Existing OpenAI installations continue to use OpenAI by default.
 - Both use structured JSON output and server-side Pydantic validation. Invalid,
   refused, incomplete or oversized responses fail closed. Malformed nested response
   containers and non-object top-level JSON payloads are rejected at the parser
-  boundary, while non-finite, fractional, and boolean usage counters are ignored
-  rather than truncated into misleading metrics or interrupting local analysis.
+  boundary. Numeric evidence and provider usage counters accept only actual integer
+  values; booleans, floats, and strings are ignored rather than coerced into misleading
+  metrics or interrupting local analysis.
 - No provider has network scan, shell or remediation tools.
 - The app enforces rate/concurrency/time limits, daily AI budgets and
   provider/model-specific caching. Configure spend/rate caps at the provider.
