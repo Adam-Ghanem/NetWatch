@@ -72,7 +72,9 @@ def test_unknown_backend_selection_fails_configuration(monkeypatch):
     ],
 )
 @pytest.mark.parametrize("value", ["", " \t "])
-def test_explicit_empty_backend_selection_fails_closed(monkeypatch, name, field, probe_name, value):
+def test_explicit_empty_backend_selection_fails_closed(
+    monkeypatch, name, field, probe_name, value
+):
     selectors = (
         "NETWATCH_DATABASE_BACKEND",
         "NETWATCH_COORDINATION_BACKEND",
@@ -91,7 +93,9 @@ def test_explicit_empty_backend_selection_fails_closed(monkeypatch, name, field,
     assert configuration[field] == ""
     assert probed_selection[field] == ""
     assert status["capabilities"]["backend_probes"]["ready"] is False
-    assert status["capabilities"]["backend_probes"]["probes"][probe_name]["ready"] is False
+    assert (
+        status["capabilities"]["backend_probes"]["probes"][probe_name]["ready"] is False
+    )
     assert status["status"] == "not_ready"
     assert status["capabilities"]["configuration_valid"] is False
     assert "backend_configuration_invalid" in status["capabilities"]["blockers"]
