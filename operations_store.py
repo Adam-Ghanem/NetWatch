@@ -256,6 +256,35 @@ def _validate_interval(value: int) -> int:
     return interval
 
 
+
+def _record_scan_policy_audit(
+    inventory_store: Any,
+    conn: sqlite3.Connection,
+    policy: sqlite3.Row,
+    *,
+    action: str,
+    audit_context: dict[str, str] | None,
+) -> None:
+    if audit_context is None:
+        return
+    details = (
+        f"Policy {policy['name']} saved; enabled={bool(policy['enabled'])}."
+        if action == "scan_policy_created"
+        else f"Policy {policy['name']} updated; enabled={bool(policy['enabled'])}."
+    )
+    inventory_store.record_audit_event_in_transaction(
+        conn,
+        str(audit_context["actor_role"]),
+        action,
+        str(policy["cidr"]),
+        "completed",
+        details,
+        actor_id=audit_context.get("actor_id", ""),
+        auth_method=audit_context.get("auth_method", ""),
+        request_id=audit_context.get("request_id", ""),
+    )
+
+
 def create_scan_policy(
     *,
     name: str,
@@ -263,8 +292,9 @@ def create_scan_policy(
     interval_minutes: int,
     enabled: bool,
     authorized_by: str,
+    audit_context: dict[str, str] | None = None,
 ) -> dict[str, Any]:
-    _, connect = _database_modules()
+    inventory_store, connect = _database_modules()
     policy_name = _clean(name, 120)
     if len(policy_name) < 3:
         raise ValueError("Policy name must contain at least 3 characters.")
@@ -302,8 +332,17 @@ def create_scan_policy(
         if policy_id is None:
             raise RuntimeError("SQLite did not return an ID for the scan policy.")
         row = conn.execute("SELECT * FROM scan_policies WHERE id = ?", (policy_id,)).fetchone()
-    if row is None:
-        raise RuntimeError("The scan policy was saved but could not be reloaded.")
+        if row is None:
+            raise RuntimeError("The scan policy was saved but could not be reloaded.")
+        _record_scan_policy_audit(
+            inventory_store,
+            conn,
+            row,
+            action="scan_policy_created",
+            audit_context=audit_context,
+        )
+    if audit_context is not None:
+        inventory_store._invalidate_audit_readiness_cache()
     return _policy_record(row)
 
 
@@ -333,8 +372,9 @@ def update_scan_policy(
     name: str | None = None,
     interval_minutes: int | None = None,
     enabled: bool | None = None,
+    audit_context: dict[str, str] | None = None,
 ) -> dict[str, Any]:
-    _, connect = _database_modules()
+    inventory_store, connect = _database_modules()
     with connect() as conn:
         current = conn.execute("SELECT * FROM scan_policies WHERE id = ?", (policy_id,)).fetchone()
         if current is None:
@@ -380,8 +420,17 @@ def update_scan_policy(
             ),
         )
         row = conn.execute("SELECT * FROM scan_policies WHERE id = ?", (policy_id,)).fetchone()
-    if row is None:
-        raise RuntimeError("The scan policy was updated but could not be reloaded.")
+        if row is None:
+            raise RuntimeError("The scan policy was updated but could not be reloaded.")
+        _record_scan_policy_audit(
+            inventory_store,
+            conn,
+            row,
+            action="scan_policy_updated",
+            audit_context=audit_context,
+        )
+    if audit_context is not None:
+        inventory_store._invalidate_audit_readiness_cache()
     return _policy_record(row)
 
 
