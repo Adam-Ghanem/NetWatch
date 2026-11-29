@@ -1267,6 +1267,62 @@ def test_retention_controls_are_admin_only_and_dry_run_first(monkeypatch, tmp_pa
     assert missing.status_code == 401
 
 
+@pytest.mark.parametrize("confirmed", [1, 0, "true", "false", "yes", "no", "on", "off"])
+def test_retention_cleanup_rejects_coercible_confirmation_before_cleanup(
+    monkeypatch, tmp_path, confirmed
+):
+    def unexpected_cleanup(**_kwargs):
+        pytest.fail("Retention cleanup must not run for a non-boolean confirmation")
+
+    monkeypatch.setattr(api, "cleanup_retention", unexpected_cleanup)
+    with _client(monkeypatch, tmp_path) as client:
+        response = client.post(
+            "/api/retention/cleanup",
+            headers=API_HEADERS,
+            json={"dry_run": False, "confirmed": confirmed},
+        )
+
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize("dry_run", [1, 0, "true", "false", "yes", "no", "on", "off"])
+def test_retention_cleanup_rejects_coercible_dry_run_before_cleanup(
+    monkeypatch, tmp_path, dry_run
+):
+    def unexpected_cleanup(**_kwargs):
+        pytest.fail("Retention cleanup must not run for a non-boolean dry-run value")
+
+    monkeypatch.setattr(api, "cleanup_retention", unexpected_cleanup)
+    with _client(monkeypatch, tmp_path) as client:
+        response = client.post(
+            "/api/retention/cleanup",
+            headers=API_HEADERS,
+            json={"dry_run": dry_run, "confirmed": True},
+        )
+
+    assert response.status_code == 422
+
+
+def test_retention_cleanup_accepts_literal_boolean_confirmation(monkeypatch, tmp_path):
+    calls = []
+
+    def fake_cleanup(**kwargs):
+        calls.append(kwargs)
+        return {"older_than_days": None, "total": 0}
+
+    monkeypatch.setattr(api, "cleanup_retention", fake_cleanup)
+    monkeypatch.setattr(api, "record_audit_event", lambda *_args, **_kwargs: None)
+    with _client(monkeypatch, tmp_path) as client:
+        response = client.post(
+            "/api/retention/cleanup",
+            headers=API_HEADERS,
+            json={"dry_run": False, "confirmed": True},
+        )
+
+    assert response.status_code == 200
+    assert calls == [{"older_than_days": None, "dry_run": False, "max_rows": None}]
+
+
 def test_readiness_center_is_admin_only_and_fail_closed(monkeypatch, tmp_path):
     with _client(monkeypatch, tmp_path) as client:
         missing = client.get("/api/readiness")

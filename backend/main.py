@@ -21,7 +21,7 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.security import APIKeyHeader, HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictBool
 
 from advisory_engine import advice_to_markdown, build_advice
 from ai_advisor import (
@@ -485,8 +485,8 @@ class IntelligenceBriefRequest(BaseModel):
 class RetentionCleanupRequest(BaseModel):
     older_than_days: int | None = Field(default=None, ge=1, le=3_650)
     max_rows: int | None = Field(default=None, ge=100, le=25_000)
-    dry_run: bool = True
-    confirmed: bool = False
+    dry_run: StrictBool = True
+    confirmed: StrictBool = False
 
 
 def _valid_api_key(value: str) -> bool:

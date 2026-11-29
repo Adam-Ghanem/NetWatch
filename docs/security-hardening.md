@@ -8,6 +8,7 @@ This document records the defensive controls used in NetWatch.
 - The app accepts only private, loopback, or link-local addresses.
 - CIDR scans have a maximum host limit.
 - Scan actions require a permission checkbox.
+- Destructive retention cleanup is dry-run-first and accepts only literal JSON booleans for both `dry_run` and `confirmed`; coercible values such as `1`, `"false"`, `"yes"`, or `"on"` are rejected before cleanup starts.
 - API rate, concurrency, inventory, worker, and timeout inputs have upper bounds.
 - Scheduled policies accept only the same validated private CIDRs and have a 15-minute minimum interval.
 - Policy scope is immutable after Admin approval; changed scope requires a new approval record.
