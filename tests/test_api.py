@@ -7,13 +7,13 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from host_profiler import HostProfile
 
 import backend.main as api
 import inventory_store
 import operations_store
 from ai_advisor import AIProviderResult, IntelligenceBrief, safety_identifier
 from enterprise_auth import OIDCAuthenticationError, OIDCIdentity
+from host_profiler import HostProfile
 from inventory_store import NetworkChangeSummary
 
 TEST_API_KEY = "test-secret-with-at-least-32-characters"
@@ -219,7 +219,9 @@ def test_scan_requires_explicit_authorization(monkeypatch, tmp_path):
     assert response.status_code == 403
 
 
-def test_authorized_host_check_commits_scan_asset_and_audit_together(monkeypatch, tmp_path):
+def test_authorized_host_check_commits_scan_asset_and_audit_together(
+    monkeypatch, tmp_path
+):
     monkeypatch.setattr(api, "profile_host", lambda _: _online_host_profile())
 
     with _client(monkeypatch, tmp_path) as client:
@@ -257,7 +259,9 @@ def test_authorized_host_check_commits_scan_asset_and_audit_together(monkeypatch
     )
 
 
-def test_host_check_rolls_back_scan_and_asset_when_audit_append_fails(monkeypatch, tmp_path):
+def test_host_check_rolls_back_scan_and_asset_when_audit_append_fails(
+    monkeypatch, tmp_path
+):
     monkeypatch.setattr(api, "profile_host", lambda _: _online_host_profile())
     original_insert = inventory_store._insert_audit_event
 
