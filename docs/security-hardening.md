@@ -8,6 +8,7 @@ This document records the defensive controls used in NetWatch.
 - The app accepts only private, loopback, or link-local addresses.
 - CIDR scans have a maximum host limit.
 - Scan actions require a permission checkbox.
+- Destructive retention cleanup is dry-run-first and accepts only literal JSON booleans for `dry_run` and `confirmed`, plus literal JSON integers for `older_than_days` and `max_rows`; coercible booleans, floats, and numeric strings are rejected before cleanup starts.
 - API rate, concurrency, inventory, worker, and timeout inputs have upper bounds.
 - Scheduled policies accept only the same validated private CIDRs and have a 15-minute minimum interval.
 - Policy scope is immutable after Admin approval; changed scope requires a new approval record.
@@ -23,6 +24,12 @@ This document records the defensive controls used in NetWatch.
 - CORS origins and HTTP Host headers use explicit local allowlists.
 - Wildcard-only allowlists fall back to safe local defaults.
 - API write requests are limited to **256 KiB** before body parsing, including streamed requests without `Content-Length`. Offline PCAP/PCAPNG uploads retain their separate **32 MiB** ceiling. Over-limit requests return HTTP `413` and malformed or duplicate `Content-Length` headers return HTTP `400`. Production reverse proxies should enforce their own matching size and timeout limits, since upstream buffering can happen before the application receives data.
+
+## Numeric request validation
+
+- JSON-body resource and scope identifiers must be literal JSON integers; booleans, floating-point values (including integral floats), and numeric strings return HTTP `422` instead of being silently coerced.
+- This applies to live-capture duration, packet limits and port filters; nested flow minimum-byte/result limits; scheduled scan-policy intervals; maintenance-window policy references; and retention-cleanup age/row limits.
+- Validation happens before capture, policy persistence, or maintenance-window persistence. Existing integer inputs and configured bounds remain unchanged.
 
 ## UI safety
 
