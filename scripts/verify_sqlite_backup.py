@@ -55,6 +55,14 @@ _AUDIT_CHAIN_STATE_COLUMNS = (
 )
 
 
+def _is_sha256_hex(value: object) -> bool:
+    return (
+        isinstance(value, str)
+        and len(value) == 64
+        and all(char in "0123456789abcdef" for char in value)
+    )
+
+
 def _file_sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as backup:
@@ -142,14 +150,16 @@ def verify(
                 ("audit_log", _AUDIT_LOG_CHAIN_COLUMNS),
                 ("audit_chain_state", _AUDIT_CHAIN_STATE_COLUMNS),
             ):
-                columns = {row[1] for row in connection.execute(f"PRAGMA table_info({table})")}
+                columns = {
+                    row[1] for row in connection.execute(f"PRAGMA table_info({table})")
+                }
                 absent = sorted(set(required) - columns)
                 if absent:
                     raise ValueError(f"Missing required columns in {table}: {', '.join(absent)}.")
 
-            latest = connection.execute(
-                "SELECT id, event_hash FROM audit_log ORDER BY id DESC LIMIT 1"
-            ).fetchone()
+            audit_events = connection.execute(
+                "SELECT id, previous_hash, event_hash FROM audit_log ORDER BY id ASC"
+            ).fetchall()
             state_rows = connection.execute(
                 "SELECT id, last_event_id, last_event_hash, state_hmac "
                 "FROM audit_chain_state ORDER BY id LIMIT 2"
@@ -158,48 +168,67 @@ def verify(
                 raise ValueError("Audit chain checkpoint table contains multiple rows.")
             state = state_rows[0] if state_rows else None
 
-            if latest is None:
+            protected_head: tuple[int, str] | None = None
+            previous_protected_hash = "0" * 64
+            previous_event_id = 0
+            protected_seen = False
+            for event in audit_events:
+                try:
+                    event_id = int(event[0])
+                except (TypeError, ValueError, OverflowError) as exc:
+                    raise ValueError("Audit event ID is malformed.") from exc
+                if event_id <= previous_event_id:
+                    raise ValueError("Audit event IDs are not strictly increasing.")
+                previous_event_id = event_id
+
+                previous_hash = event[1]
+                event_hash = event[2]
+                if not isinstance(event_hash, str):
+                    raise ValueError("Audit event hash is malformed.")
+                if event_hash == "":
+                    if previous_hash != "":
+                        raise ValueError("Legacy audit event has an unexpected previous hash.")
+                    if protected_seen:
+                        raise ValueError("Legacy audit event follows a protected audit event.")
+                    continue
+                if not _is_sha256_hex(event_hash):
+                    raise ValueError("Audit event hash is malformed.")
+                if not _is_sha256_hex(previous_hash):
+                    raise ValueError("Audit event previous hash is malformed.")
+                if not hmac.compare_digest(previous_hash, previous_protected_hash):
+                    raise ValueError("Audit event hash chain linkage is inconsistent.")
+
+                protected_seen = True
+                previous_protected_hash = event_hash
+                protected_head = (event_id, event_hash)
+
+            if protected_head is None:
                 if state is not None:
                     raise ValueError("Audit chain checkpoint exists without a latest audit event.")
             else:
-                latest_event_hash = latest[1]
-                if not isinstance(latest_event_hash, str):
-                    raise ValueError("Latest audit event hash is malformed.")
-                if not latest_event_hash:
-                    if state is not None:
-                        raise ValueError(
-                            "Audit chain checkpoint exists without a protected latest audit event."
-                        )
-                else:
-                    if len(latest_event_hash) != 64 or any(
-                        char not in "0123456789abcdef" for char in latest_event_hash
-                    ):
-                        raise ValueError("Latest audit event hash is malformed.")
-                    if state is None:
-                        raise ValueError(
-                            "Audit chain checkpoint is missing for the latest protected audit event."
-                        )
-                    try:
-                        latest_event_id = int(latest[0])
-                        checkpoint_id = int(state[0])
-                        checkpoint_event_id = int(state[1])
-                    except (TypeError, ValueError, OverflowError) as exc:
-                        raise ValueError("Audit chain checkpoint is malformed.") from exc
+                if state is None:
+                    raise ValueError(
+                        "Audit chain checkpoint is missing for the latest protected audit event."
+                    )
+                latest_event_id, latest_event_hash = protected_head
+                try:
+                    checkpoint_id = int(state[0])
+                    checkpoint_event_id = int(state[1])
+                except (TypeError, ValueError, OverflowError) as exc:
+                    raise ValueError("Audit chain checkpoint is malformed.") from exc
 
-                    checkpoint_hash = state[2]
-                    checkpoint_hmac = state[3]
-                    if (
-                        checkpoint_id != 1
-                        or checkpoint_event_id != latest_event_id
-                        or not isinstance(checkpoint_hash, str)
-                        or not hmac.compare_digest(checkpoint_hash, latest_event_hash)
-                        or not isinstance(checkpoint_hmac, str)
-                        or len(checkpoint_hmac) != 64
-                        or any(char not in "0123456789abcdef" for char in checkpoint_hmac)
-                    ):
-                        raise ValueError(
-                            "Audit chain checkpoint does not match the latest audit event."
-                        )
+                checkpoint_hash = state[2]
+                checkpoint_hmac = state[3]
+                if (
+                    checkpoint_id != 1
+                    or checkpoint_event_id != latest_event_id
+                    or not isinstance(checkpoint_hash, str)
+                    or not hmac.compare_digest(checkpoint_hash, latest_event_hash)
+                    or not _is_sha256_hex(checkpoint_hmac)
+                ):
+                    raise ValueError(
+                        "Audit chain checkpoint does not match the latest audit event."
+                    )
             audit_chain_head_consistent = True
 
         # Fetch one violation only; a damaged backup must not force an unbounded result.
