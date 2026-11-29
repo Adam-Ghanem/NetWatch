@@ -151,7 +151,8 @@ def verify(
                 ("audit_chain_state", _AUDIT_CHAIN_STATE_COLUMNS),
             ):
                 columns = {
-                    row[1] for row in connection.execute(f"PRAGMA table_info({table})")
+                    row[1]
+                    for row in connection.execute(f"PRAGMA table_info({table})")
                 }
                 absent = sorted(set(required) - columns)
                 if absent:
