@@ -256,7 +256,6 @@ def _validate_interval(value: int) -> int:
     return interval
 
 
-
 def _record_scan_policy_audit(
     inventory_store: Any,
     conn: sqlite3.Connection,
