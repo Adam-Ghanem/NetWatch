@@ -945,17 +945,24 @@ def test_admin_maintenance_window_pauses_manual_policy_runs(monkeypatch, tmp_pat
                 """
             )
         ]
-    assert maintenance_actions == ["maintenance_window_created", "maintenance_window_updated"]
+    assert maintenance_actions == [
+        "maintenance_window_created",
+        "maintenance_window_updated",
+    ]
 
 
-def test_maintenance_window_create_rolls_back_when_audit_append_fails(monkeypatch, tmp_path):
+def test_maintenance_window_create_rolls_back_when_audit_append_fails(
+    monkeypatch, tmp_path
+):
     original = inventory_store.record_audit_event_in_transaction
 
     def fail_after_append(conn, *args, **kwargs):
         original(conn, *args, **kwargs)
         raise RuntimeError("simulated maintenance audit failure")
 
-    monkeypatch.setattr(inventory_store, "record_audit_event_in_transaction", fail_after_append)
+    monkeypatch.setattr(
+        inventory_store, "record_audit_event_in_transaction", fail_after_append
+    )
     now = datetime.now(timezone.utc)
     with _client(monkeypatch, tmp_path) as client:
         with pytest.raises(RuntimeError, match="simulated maintenance audit failure"):
@@ -971,7 +978,9 @@ def test_maintenance_window_create_rolls_back_when_audit_append_fails(monkeypatc
             )
 
     with inventory_store._connect() as conn:
-        windows = int(conn.execute("SELECT COUNT(*) FROM maintenance_windows").fetchone()[0])
+        windows = int(
+            conn.execute("SELECT COUNT(*) FROM maintenance_windows").fetchone()[0]
+        )
         events = int(
             conn.execute(
                 "SELECT COUNT(*) FROM audit_log WHERE action = 'maintenance_window_created'"
@@ -981,7 +990,9 @@ def test_maintenance_window_create_rolls_back_when_audit_append_fails(monkeypatc
     assert events == 0
 
 
-def test_maintenance_window_update_rolls_back_when_audit_append_fails(monkeypatch, tmp_path):
+def test_maintenance_window_update_rolls_back_when_audit_append_fails(
+    monkeypatch, tmp_path
+):
     now = datetime.now(timezone.utc)
     with _client(monkeypatch, tmp_path) as client:
         created = client.post(
