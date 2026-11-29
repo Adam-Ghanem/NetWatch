@@ -21,9 +21,9 @@ def test_branch_protection_audit_uses_read_only_permissions_and_pinned_actions()
 
     assert re.search(r"(?ms)^permissions:\n  contents: read\n\nconcurrency:", content)
     assert "id-token:" not in content
-    assert not re.search(r"(?m)^\\s+(?:contents|administration|actions):\\s*write\\s*$", content)
+    assert not re.search(r"(?m)^\s+(?:contents|administration|actions):\s*write\s*$", content)
 
-    actions = re.findall(r"(?m)^\\s+uses:\\s+(\\S+)", content)
+    actions = re.findall(r"(?m)^\s+uses:\s+(\S+)", content)
     assert actions == [
         "actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
         "actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1",
