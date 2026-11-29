@@ -75,6 +75,48 @@ def _api_get(url: str, token: str | None, *, missing_ok: bool = False) -> Any:
         raise RuntimeError("Could not read a valid GitHub API response.") from None
 
 
+def _validate_ruleset_detail(detail: Any) -> dict[str, Any]:
+    """Reject malformed nested ruleset data before policy evaluation."""
+    required = {"target", "enforcement", "conditions", "rules"}
+    if not isinstance(detail, dict) or not required.issubset(detail):
+        raise RuntimeError("GitHub returned incomplete ruleset details; audit is inconclusive.")
+    if not isinstance(detail["target"], str) or not isinstance(detail["enforcement"], str):
+        raise RuntimeError("GitHub returned malformed ruleset metadata; audit is inconclusive.")
+
+    rules = detail["rules"]
+    if not isinstance(rules, list):
+        raise RuntimeError("GitHub returned malformed ruleset rules; audit is inconclusive.")
+    for rule in rules:
+        if not isinstance(rule, dict) or not isinstance(rule.get("type"), str) or not rule["type"]:
+            raise RuntimeError("GitHub returned malformed ruleset rule; audit is inconclusive.")
+        parameters = rule.get("parameters")
+        if parameters is not None and not isinstance(parameters, dict):
+            raise RuntimeError("GitHub returned malformed ruleset parameters; audit is inconclusive.")
+
+    bypass_actors = detail.get("bypass_actors")
+    if bypass_actors is not None and (
+        not isinstance(bypass_actors, list)
+        or any(not isinstance(actor, dict) for actor in bypass_actors)
+    ):
+        raise RuntimeError("GitHub returned malformed ruleset bypass actors; audit is inconclusive.")
+
+    if detail["target"] == "branch":
+        conditions = detail["conditions"]
+        if not isinstance(conditions, dict):
+            raise RuntimeError("GitHub returned malformed branch ruleset conditions; audit is inconclusive.")
+        ref_name = conditions.get("ref_name")
+        if not isinstance(ref_name, dict):
+            raise RuntimeError("GitHub returned malformed branch ref conditions; audit is inconclusive.")
+        for field in ("include", "exclude"):
+            patterns = ref_name.get(field)
+            if not isinstance(patterns, list) or any(
+                not isinstance(pattern, str) or not pattern for pattern in patterns
+            ):
+                raise RuntimeError("GitHub returned malformed branch ref patterns; audit is inconclusive.")
+
+    return detail
+
+
 def _load_ruleset_details(
     repo: str, summaries: list[dict[str, Any]], token: str | None
 ) -> list[dict[str, Any]]:
@@ -96,14 +138,7 @@ def _load_ruleset_details(
                 "GitHub denied full ruleset details; verify Metadata: read and access to each "
                 "applicable ruleset. Audit is inconclusive."
             ) from None
-        if not isinstance(detail, dict) or not {
-            "target",
-            "enforcement",
-            "conditions",
-            "rules",
-        }.issubset(detail):
-            raise RuntimeError("GitHub returned incomplete ruleset details; audit is inconclusive.")
-        details.append(detail)
+        details.append(_validate_ruleset_detail(detail))
     return details
 
 
@@ -203,6 +238,20 @@ def evaluate_policy(
     default_branch: str | None = None,
 ) -> dict[str, Any]:
     """Evaluate classic protection and active rulesets without changing GitHub."""
+    try:
+        if not isinstance(rulesets, list):
+            raise RuntimeError("GitHub returned an invalid ruleset collection; audit is inconclusive.")
+        rulesets = [_validate_ruleset_detail(ruleset) for ruleset in rulesets]
+    except RuntimeError as exc:
+        return {
+            "ok": None,
+            "status": "inconclusive",
+            "reason": str(exc),
+            "repository_branch_protected_flag": branch_info.get("protected") is True,
+            "classic_protection_present": protection is not None,
+            "matching_active_rulesets": 0,
+            "checks": {},
+        }
     matching = _matching_rulesets(rulesets, branch, default_branch)
     if any(
         "bypass_actors" not in ruleset or not isinstance(ruleset["bypass_actors"], list)

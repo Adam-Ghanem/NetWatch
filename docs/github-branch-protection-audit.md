@@ -74,3 +74,13 @@ calls are involved.
 ## API credential redirect boundary
 
 The audit client accepts requests only for the configured HTTPS GitHub API origin (https://api.github.com) and rejects HTTP redirects instead of following them. This prevents a bearer token supplied through GH_TOKEN or GITHUB_TOKEN from being forwarded to an alternate host through a redirect response. An unexpected 3xx response is reported as an API failure; do not enable redirect following without an explicit same-origin policy and regression coverage.
+
+
+## Malformed ruleset response handling
+
+Ruleset details are treated as untrusted structured input. The audit validates
+nested branch conditions, include/exclude pattern lists, rule objects and
+parameters, and bypass-actor collections before evaluating policy. If GitHub
+returns an incomplete or malformed nested shape, the result is **inconclusive**
+(exit code 2); the helper does not crash or infer that the branch is compliant
+or noncompliant from an unreadable policy document.

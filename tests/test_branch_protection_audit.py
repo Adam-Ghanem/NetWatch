@@ -172,6 +172,76 @@ def test_missing_ruleset_bypass_actor_visibility_is_inconclusive():
     assert "did not disclose bypass actors" in result["reason"]
 
 
+@pytest.mark.parametrize(
+    "malformation",
+    [
+        "conditions",
+        "ref_name",
+        "include",
+        "exclude",
+        "rules",
+        "rule",
+        "parameters",
+        "bypass_actors",
+        "bypass_actor_entry",
+    ],
+)
+def test_malformed_nested_ruleset_shapes_are_inconclusive(malformation):
+    ruleset = _ruleset()
+    if malformation == "conditions":
+        ruleset["conditions"] = []
+    elif malformation == "ref_name":
+        ruleset["conditions"]["ref_name"] = "refs/heads/main"
+    elif malformation == "include":
+        ruleset["conditions"]["ref_name"]["include"] = "refs/heads/main"
+    elif malformation == "exclude":
+        ruleset["conditions"]["ref_name"]["exclude"] = None
+    elif malformation == "rules":
+        ruleset["rules"] = {}
+    elif malformation == "rule":
+        ruleset["rules"][0] = "not-a-rule-object"
+    elif malformation == "parameters":
+        ruleset["rules"][0]["parameters"] = []
+    elif malformation == "bypass_actors":
+        ruleset["bypass_actors"] = {}
+    elif malformation == "bypass_actor_entry":
+        ruleset["bypass_actors"] = ["not-a-bypass-actor"]
+
+    result = audit.evaluate_policy({"protected": False}, None, [ruleset], "main")
+
+    assert result["ok"] is None
+    assert result["status"] == "inconclusive"
+    assert "malformed" in result["reason"] or "incomplete" in result["reason"]
+
+
+def test_cli_malformed_ruleset_detail_is_inconclusive(monkeypatch, capsys):
+    def fake_api_get(url, token, *, missing_ok=False):
+        if url.endswith("/repos/owner/repo"):
+            return {"default_branch": "main"}
+        if url.endswith("/branches/main"):
+            return {"protected": False}
+        if url.endswith("/branches/main/protection"):
+            return None
+        if url.endswith("/rulesets?per_page=100"):
+            return [{"id": 42}]
+        if url.endswith("/rulesets/42?includes_parents=true"):
+            detail = _ruleset()
+            detail["conditions"] = []
+            return detail
+        raise AssertionError(f"Unexpected API URL: {url}")
+
+    monkeypatch.delenv("GH_TOKEN", raising=False)
+    monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+    monkeypatch.setattr(audit, "_api_get", fake_api_get)
+
+    assert audit.main(["--repo", "owner/repo", "--branch", "main"]) == 2
+    report = json.loads(capsys.readouterr().out)
+
+    assert report["ok"] is None
+    assert report["status"] == "inconclusive"
+    assert "branch ruleset conditions" in report["error"]
+
+
 def test_ruleset_bypass_actor_prevents_admin_enforcement():
     ruleset = _ruleset(bypass_actors=[{"actor_type": "RepositoryRole", "bypass_mode": "always"}])
 
