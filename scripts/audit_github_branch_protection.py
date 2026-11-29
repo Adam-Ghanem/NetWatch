@@ -19,6 +19,21 @@ GITHUB_ACTIONS_APP_ID = 15368
 API_ROOT = "https://api.github.com"
 
 
+class _RejectRedirects(urllib.request.HTTPRedirectHandler):
+    """Prevent bearer credentials from being forwarded through HTTP redirects."""
+
+    def redirect_request(
+        self,
+        req: urllib.request.Request,
+        fp: Any,
+        code: int,
+        msg: str,
+        headers: Any,
+        newurl: str,
+    ) -> None:
+        return None
+
+
 def _validate_repo(value: str) -> str:
     parts = value.split("/")
     if len(parts) != 2 or not all(re.fullmatch(r"[A-Za-z0-9_.-]+", part) for part in parts):
@@ -27,6 +42,15 @@ def _validate_repo(value: str) -> str:
 
 
 def _api_get(url: str, token: str | None, *, missing_ok: bool = False) -> Any:
+    parsed_url = urllib.parse.urlsplit(url)
+    if (
+        parsed_url.scheme != "https"
+        or parsed_url.netloc != "api.github.com"
+        or parsed_url.username is not None
+        or parsed_url.password is not None
+    ):
+        raise ValueError("GitHub API requests must use the configured HTTPS origin.")
+
     headers = {
         "Accept": "application/vnd.github+json",
         "User-Agent": "NetWatch-branch-protection-audit",
@@ -36,7 +60,8 @@ def _api_get(url: str, token: str | None, *, missing_ok: bool = False) -> Any:
         headers["Authorization"] = f"Bearer {token}"
     request = urllib.request.Request(url, headers=headers, method="GET")
     try:
-        with urllib.request.urlopen(request, timeout=10) as response:
+        opener = urllib.request.build_opener(_RejectRedirects())
+        with opener.open(request, timeout=10) as response:
             return json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
         if missing_ok and exc.code == 404:
