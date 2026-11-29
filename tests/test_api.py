@@ -220,7 +220,8 @@ def test_scan_requires_explicit_authorization(monkeypatch, tmp_path):
 
 
 def test_authorized_host_check_commits_scan_asset_and_audit_together(
-    monkeypatch, tmp_path,
+    monkeypatch,
+    tmp_path,
 ):
     monkeypatch.setattr(api, "profile_host", lambda _: _online_host_profile())
 
@@ -260,7 +261,8 @@ def test_authorized_host_check_commits_scan_asset_and_audit_together(
 
 
 def test_host_check_rolls_back_scan_and_asset_when_audit_append_fails(
-    monkeypatch, tmp_path,
+    monkeypatch,
+    tmp_path,
 ):
     monkeypatch.setattr(api, "profile_host", lambda _: _online_host_profile())
     original_insert = inventory_store._insert_audit_event
