@@ -29,10 +29,10 @@ def enterprise_mode() -> str:
 
 def backend_configuration() -> dict[str, str]:
     return {
-        "database": _value("NETWATCH_DATABASE_BACKEND", "sqlite"),
-        "coordination": _value("NETWATCH_COORDINATION_BACKEND", "local"),
-        "object_storage": _value("NETWATCH_OBJECT_STORAGE_BACKEND", "local"),
-        "event_sink": _value("NETWATCH_EVENT_SINK", "local_outbox"),
+        "database": _backend_value("NETWATCH_DATABASE_BACKEND", "sqlite"),
+        "coordination": _backend_value("NETWATCH_COORDINATION_BACKEND", "local"),
+        "object_storage": _backend_value("NETWATCH_OBJECT_STORAGE_BACKEND", "local"),
+        "event_sink": _backend_value("NETWATCH_EVENT_SINK", "local_outbox"),
     }
 
 
