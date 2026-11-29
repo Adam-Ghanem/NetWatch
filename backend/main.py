@@ -1954,23 +1954,12 @@ def update_alert(
             status=payload.status,
             assigned_to=payload.assigned_to,
             resolution_note=payload.resolution_note,
+            audit_context={"actor_role": context.role, **context.audit_fields},
         )
     except KeyError as exc:
         raise HTTPException(status_code=404, detail="Operational alert was not found.") from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    record_audit_event(
-        context.role,
-        "alert_status_updated",
-        alert["target"],
-        "completed",
-        (
-            f"Alert {alert_id} changed to {alert['status']}; "
-            f"assignee={'set' if alert['assigned_to'] else 'unassigned'}; "
-            f"resolution_evidence={'set' if alert['resolution_note'] else 'not set'}."
-        ),
-        **context.audit_fields,
-    )
     return {"alert": alert}
 
 

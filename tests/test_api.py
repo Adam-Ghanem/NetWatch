@@ -1162,6 +1162,7 @@ def test_alert_case_assignment_resolution_and_filters(monkeypatch, tmp_path):
             },
         )
         resolved_list = client.get("/api/alerts?status=resolved", headers=API_HEADERS)
+        audit = client.get("/api/audit-log", headers=API_HEADERS)
 
     assert missing_evidence.status_code == 400
     assert resolved.status_code == 200
@@ -1169,6 +1170,55 @@ def test_alert_case_assignment_resolution_and_filters(monkeypatch, tmp_path):
     assert resolved.json()["alert"]["sla_state"] == "resolved"
     assert resolved_list.json()["resolved_count"] == 1
     assert resolved_list.json()["items"][0]["resolution_note"]
+    alert_events = [
+        item for item in audit.json()["items"] if item["action"] == "alert_status_updated"
+    ]
+    assert len(alert_events) == 1
+    assert alert_events[0]["actor_role"] == "operator"
+    assert alert_events[0]["actor_id"] == "shared-key:operator"
+    assert alert_events[0]["target"] == "192.168.60.10"
+    assert "resolution_evidence=set" in alert_events[0]["details"]
+
+
+def test_alert_update_rolls_back_when_audit_append_fails(monkeypatch, tmp_path):
+    with _client(monkeypatch, tmp_path) as client:
+        run_id = inventory_store.add_scan_run("network", "192.168.61.0/24", "audit rollback test")
+        changes = NetworkChangeSummary(
+            scan_run_id=run_id,
+            observed_assets=("192.168.61.10",),
+            new_assets=("192.168.61.10",),
+            returned_assets=(),
+            not_observed_assets=(),
+        )
+        operations_store.create_alerts_for_changes(changes)
+        alert_id = client.get("/api/alerts?status=open", headers=API_HEADERS).json()["items"][0][
+            "id"
+        ]
+
+        append_audit = inventory_store.record_audit_event_in_transaction
+
+        def fail_after_audit_append(conn, *args, **kwargs):
+            append_audit(conn, *args, **kwargs)
+            raise inventory_store.AuditIntegrityError("synthetic audit append failure")
+
+        monkeypatch.setattr(
+            inventory_store, "record_audit_event_in_transaction", fail_after_audit_append
+        )
+        response = client.patch(
+            f"/api/alerts/{alert_id}",
+            headers=API_HEADERS,
+            json={"status": "acknowledged", "assigned_to": "SOC"},
+        )
+        after = client.get("/api/alerts?status=open", headers=API_HEADERS)
+        audit = client.get("/api/audit-log", headers=API_HEADERS)
+
+    assert response.status_code == 503
+    assert after.status_code == 200
+    assert after.json()["items"][0]["status"] == "open"
+    assert after.json()["items"][0]["assigned_to"] == ""
+    assert not any(
+        item["action"] == "alert_status_updated" for item in audit.json()["items"]
+    )
 
 
 def test_authenticated_metrics_are_bounded_and_do_not_export_targets(monkeypatch, tmp_path):

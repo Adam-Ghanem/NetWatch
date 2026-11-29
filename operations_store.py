@@ -1139,6 +1139,34 @@ def alert_counts() -> dict[str, int]:
     return counts
 
 
+def _record_operation_alert_audit(
+    inventory_store: Any,
+    conn: sqlite3.Connection,
+    alert: sqlite3.Row,
+    *,
+    alert_id: int,
+    audit_context: dict[str, str] | None,
+) -> None:
+    if audit_context is None:
+        return
+    details = (
+        f"Alert {alert_id} changed to {alert['status']}; "
+        f"assignee={'set' if alert['assigned_to'] else 'unassigned'}; "
+        f"resolution_evidence={'set' if alert['resolution_note'] else 'not set'}."
+    )
+    inventory_store.record_audit_event_in_transaction(
+        conn,
+        str(audit_context["actor_role"]),
+        "alert_status_updated",
+        str(alert["target"]),
+        "completed",
+        details,
+        actor_id=audit_context.get("actor_id", ""),
+        auth_method=audit_context.get("auth_method", ""),
+        request_id=audit_context.get("request_id", ""),
+    )
+
+
 def update_operation_alert(
     alert_id: int,
     *,
@@ -1146,8 +1174,9 @@ def update_operation_alert(
     status: str | None = None,
     assigned_to: str | None = None,
     resolution_note: str | None = None,
+    audit_context: dict[str, str] | None = None,
 ) -> dict[str, Any]:
-    _, connect = _database_modules()
+    inventory_store, connect = _database_modules()
     if status is not None and status not in ALERT_STATUSES:
         raise ValueError("Alert status must be open, acknowledged, or resolved.")
     if status is None and assigned_to is None and resolution_note is None:
@@ -1208,8 +1237,17 @@ def update_operation_alert(
             "SELECT * FROM operation_alerts WHERE id = ?",
             (alert_id,),
         ).fetchone()
-    if row is None:
-        raise RuntimeError("The alert was updated but could not be reloaded.")
+        if row is None:
+            raise RuntimeError("The alert was updated but could not be reloaded.")
+        _record_operation_alert_audit(
+            inventory_store,
+            conn,
+            row,
+            alert_id=alert_id,
+            audit_context=audit_context,
+        )
+    if audit_context is not None:
+        inventory_store._invalidate_audit_readiness_cache()
     if next_status == "resolved" or str(current["status"]) == "resolved":
         _release_sla_notification(alert_id)
     return _alert_record(row, now=now)
