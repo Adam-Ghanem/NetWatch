@@ -735,7 +735,7 @@ def test_admin_manages_approved_scan_policies_and_other_roles_are_isolated(monke
             for row in conn.execute(
                 """
                 SELECT action FROM audit_log
-                WHERE action IN ("scan_policy_created", "scan_policy_updated")
+                WHERE action IN ('scan_policy_created', 'scan_policy_updated')
                 ORDER BY id ASC
                 """
             )
