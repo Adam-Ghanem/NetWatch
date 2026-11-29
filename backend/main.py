@@ -1279,15 +1279,16 @@ def audit_ports(
         ports = scan_ports(target)
     exposure = summarize_exposure(ports)
     msg = f"{exposure.open_ports} open port(s), level {exposure.level}, score {exposure.score}"
-    scan_run_id = add_scan_run("ports", target, msg)
-    update_asset_ports(target, ports, exposure.score, exposure.level, scan_run_id=scan_run_id)
-    record_audit_event(
-        context.role,
-        "port_audit",
+    update_asset_ports(
         target,
-        "completed",
-        msg,
-        **context.audit_fields,
+        ports,
+        exposure.score,
+        exposure.level,
+        actor_role=context.role,
+        actor_id=context.actor_id,
+        auth_method=context.auth_method,
+        request_id=context.request_id,
+        audit_details=msg,
     )
     return {
         "target": target,

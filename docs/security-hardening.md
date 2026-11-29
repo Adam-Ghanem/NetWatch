@@ -30,6 +30,10 @@ The supported dashboard is the same-origin FastAPI frontend. Role keys stay in b
 
 `safe_text.py` continues to sanitize report and legacy-compatible text.
 
+## Audit integrity
+
+- An authenticated port audit commits its scan-run summary, normalized asset state, service findings, and `port_audit` HMAC event in one SQLite transaction. If audit insertion, checkpoint update, or bounded audit retention fails, the entire local result transaction rolls back. The external probe has already completed at that point; this guarantee covers local persistence and audit evidence, not the probe itself.
+
 ## Export safety
 
 CSV exports are sanitized to reduce spreadsheet formula-injection risk.

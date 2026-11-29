@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Port-audit persistence now commits the scan-run summary, asset/service findings, and HMAC audit evidence in one SQLite transaction; regression tests verify full rollback when audit insertion fails.
+
 - Upgraded `cryptography` to 50.0.0 to resolve the dependency vulnerability identified by the security audit.
 - Added a protected per-asset evidence timeline API and Inventory dashboard panel combining discovery changes, direct checks, and network observations with IPv4 validation and bounded limits.
 - Added storage and API regression coverage for timeline scoping, bounded results, authentication, and invalid targets.

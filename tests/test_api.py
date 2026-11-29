@@ -1179,6 +1179,96 @@ def test_daily_budget_rejects_before_a_second_provider_call(monkeypatch, tmp_pat
     assert provider_calls == 1
 
 
+def test_port_audit_commits_scan_findings_and_audit_together(monkeypatch, tmp_path):
+    target = "192.168.1.10"
+    ports = [
+        {
+            "Port": 22,
+            "Protocol": "TCP",
+            "Service": "SSH",
+            "Status": "Open",
+            "Risk": "Medium",
+        }
+    ]
+    monkeypatch.setattr(api, "scan_ports", lambda _: ports)
+
+    with _client(monkeypatch, tmp_path) as client:
+        response = client.post(
+            "/api/audit/ports",
+            headers=API_HEADERS,
+            json={"ip": target, "authorized": True},
+        )
+        with sqlite3.connect(inventory_store.DB_FILE) as conn:
+            audit = conn.execute("""
+                SELECT actor_role, action, target, outcome, details
+                FROM audit_log WHERE action = 'port_audit'
+                """).fetchone()
+            scan_run = conn.execute(
+                "SELECT target, summary FROM scan_runs WHERE scan_type = 'ports'"
+            ).fetchone()
+            finding_count = conn.execute(
+                "SELECT COUNT(*) FROM service_findings WHERE ip_address = ?",
+                (target,),
+            ).fetchone()[0]
+
+    assert response.status_code == 200
+    assert audit is not None
+    assert audit[0] == "admin"
+    assert audit[1:4] == ("port_audit", target, "completed")
+    assert "1 open port(s)" in audit[4]
+    assert scan_run is not None
+    assert scan_run[0] == target
+    assert finding_count == 1
+
+
+def test_port_audit_rolls_back_scan_findings_and_audit_on_audit_failure(monkeypatch, tmp_path):
+    target = "192.168.1.10"
+    ports = [
+        {
+            "Port": 22,
+            "Protocol": "TCP",
+            "Service": "SSH",
+            "Status": "Open",
+            "Risk": "Medium",
+        }
+    ]
+    monkeypatch.setattr(api, "scan_ports", lambda _: ports)
+    original_insert = inventory_store._insert_audit_event
+
+    def fail_after_audit_insert(conn, *args, **kwargs):
+        original_insert(conn, *args, **kwargs)
+        raise RuntimeError("synthetic audit append failure")
+
+    monkeypatch.setattr(inventory_store, "_insert_audit_event", fail_after_audit_insert)
+
+    with _client(monkeypatch, tmp_path) as client:
+        with pytest.raises(RuntimeError, match="synthetic audit append failure"):
+            client.post(
+                "/api/audit/ports",
+                headers=API_HEADERS,
+                json={"ip": target, "authorized": True},
+            )
+        with sqlite3.connect(inventory_store.DB_FILE) as conn:
+            scan_count = conn.execute(
+                "SELECT COUNT(*) FROM scan_runs WHERE scan_type = 'ports'"
+            ).fetchone()[0]
+            asset_count = conn.execute(
+                "SELECT COUNT(*) FROM assets WHERE ip_address = ?", (target,)
+            ).fetchone()[0]
+            finding_count = conn.execute(
+                "SELECT COUNT(*) FROM service_findings WHERE ip_address = ?",
+                (target,),
+            ).fetchone()[0]
+            audit_count = conn.execute(
+                "SELECT COUNT(*) FROM audit_log WHERE action = 'port_audit'"
+            ).fetchone()[0]
+
+    assert scan_count == 0
+    assert asset_count == 0
+    assert finding_count == 0
+    assert audit_count == 0
+
+
 def test_service_findings_endpoint_is_authenticated_and_filterable(monkeypatch, tmp_path):
     with _client(monkeypatch, tmp_path) as client:
         scan_run_id = inventory_store.add_scan_run("ports", "192.168.1.10", "port audit completed")
