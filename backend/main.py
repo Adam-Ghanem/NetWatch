@@ -101,6 +101,7 @@ from intelligence_store import (
 )
 from inventory_store import (
     AuditIntegrityError,
+    add_scan_run,
     asset_inventory,
     asset_port_findings,
     asset_timeline,
