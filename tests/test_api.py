@@ -1521,6 +1521,7 @@ def test_offline_capture_literal_false_query_is_denied_before_read(monkeypatch, 
 
     assert response.status_code == 403
 
+
 @pytest.mark.parametrize("enabled", [1, 0, "true", "false", "yes", "on"])
 def test_scan_policy_create_rejects_coercible_enabled_values(
     monkeypatch, tmp_path, enabled
