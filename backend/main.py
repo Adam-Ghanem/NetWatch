@@ -1797,17 +1797,10 @@ def save_scan_policy(
             interval_minutes=payload.interval_minutes,
             enabled=payload.enabled,
             authorized_by=context.actor_id,
+            audit_context={"actor_role": context.role, **context.audit_fields},
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    record_audit_event(
-        context.role,
-        "scan_policy_created",
-        target,
-        "completed",
-        f"Policy {policy['name']} saved; enabled={policy['enabled']}.",
-        **context.audit_fields,
-    )
     return {"policy": policy, "scheduler_enabled": SCHEDULER_ENABLED}
 
 
@@ -1825,19 +1818,12 @@ def edit_scan_policy(
             name=payload.name,
             interval_minutes=payload.interval_minutes,
             enabled=payload.enabled,
+            audit_context={"actor_role": context.role, **context.audit_fields},
         )
     except KeyError as exc:
         raise HTTPException(status_code=404, detail="Scan policy was not found.") from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    record_audit_event(
-        context.role,
-        "scan_policy_updated",
-        policy["cidr"],
-        "completed",
-        f"Policy {policy['name']} updated; enabled={policy['enabled']}.",
-        **context.audit_fields,
-    )
     return {"policy": policy, "scheduler_enabled": SCHEDULER_ENABLED}
 
 
