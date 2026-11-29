@@ -89,7 +89,7 @@ or noncompliant from an unreadable policy document.
 ## Hourly scheduled evidence workflow — 2026-11-29
 
 After this change is merged to the default branch, `.github/workflows/branch-protection-audit.yml`
-runs the read-only audit every hour at minute 17 UTC and supports manual
+runs the read-only audit every hour at minute 17 UTC (`17 * * * *`) and supports manual
 `workflow_dispatch`. GitHub schedules can be delayed under load; this is periodic
 evidence collection, not a real-time guarantee. The job is restricted to
 `refs/heads/main` and has no `push`, `pull_request`, or `pull_request_target`
@@ -119,7 +119,6 @@ not protected. Do not create or add `NETWATCH_BRANCH_AUDIT_TOKEN` until an
 administrator enables and independently verifies required branch protection
 and review enforcement. This workflow executes repository code from `main`; a
 principal able to change that branch could otherwise alter the audit code to
-exfiltrate a repository secret. Until protection is established, leave the
-secret unset: the workflow records `skipped` and makes no policy API request.
+exfiltrate a repository secret. Until protection is established, leave the secret unset: the workflow records `skipped` and makes no policy API request.
 Even after protection is enabled, keep the token repository-scoped and
 read-only.
