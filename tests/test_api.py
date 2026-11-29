@@ -1523,9 +1523,7 @@ def test_offline_capture_literal_false_query_is_denied_before_read(monkeypatch, 
 
 
 @pytest.mark.parametrize("enabled", [1, 0, "true", "false", "yes", "on"])
-def test_scan_policy_create_rejects_coercible_enabled_values(
-    monkeypatch, tmp_path, enabled
-):
+def test_scan_policy_create_rejects_coercible_enabled_values(monkeypatch, tmp_path, enabled):
     def unexpected_create(*_args, **_kwargs):
         pytest.fail("A scan policy must not be created from a coerced enabled value")
 
@@ -1546,9 +1544,7 @@ def test_scan_policy_create_rejects_coercible_enabled_values(
 
 
 @pytest.mark.parametrize("enabled", [1, 0, "true", "false", "yes", "on"])
-def test_scan_policy_update_rejects_coercible_enabled_values(
-    monkeypatch, tmp_path, enabled
-):
+def test_scan_policy_update_rejects_coercible_enabled_values(monkeypatch, tmp_path, enabled):
     with _client(monkeypatch, tmp_path) as client:
         created = client.post(
             "/api/scan-policies",
@@ -1562,9 +1558,7 @@ def test_scan_policy_update_rejects_coercible_enabled_values(
         assert created.status_code == 200
 
         def unexpected_update(*_args, **_kwargs):
-            pytest.fail(
-                "A scan policy must not be updated from a coerced enabled value"
-            )
+            pytest.fail("A scan policy must not be updated from a coerced enabled value")
 
         monkeypatch.setattr(api, "update_scan_policy", unexpected_update)
         response = client.patch(
@@ -1577,13 +1571,9 @@ def test_scan_policy_update_rejects_coercible_enabled_values(
 
 
 @pytest.mark.parametrize("enabled", [1, 0, "true", "false", "yes", "on"])
-def test_maintenance_window_create_rejects_coercible_enabled_values(
-    monkeypatch, tmp_path, enabled
-):
+def test_maintenance_window_create_rejects_coercible_enabled_values(monkeypatch, tmp_path, enabled):
     def unexpected_create(*_args, **_kwargs):
-        pytest.fail(
-            "A maintenance window must not be created from a coerced enabled value"
-        )
+        pytest.fail("A maintenance window must not be created from a coerced enabled value")
 
     monkeypatch.setattr(api, "create_maintenance_window", unexpected_create)
     with _client(monkeypatch, tmp_path) as client:
@@ -1602,9 +1592,7 @@ def test_maintenance_window_create_rejects_coercible_enabled_values(
 
 
 @pytest.mark.parametrize("enabled", [1, 0, "true", "false", "yes", "on"])
-def test_maintenance_window_update_rejects_coercible_enabled_values(
-    monkeypatch, tmp_path, enabled
-):
+def test_maintenance_window_update_rejects_coercible_enabled_values(monkeypatch, tmp_path, enabled):
     with _client(monkeypatch, tmp_path) as client:
         created = client.post(
             "/api/maintenance-windows",
@@ -1619,9 +1607,7 @@ def test_maintenance_window_update_rejects_coercible_enabled_values(
         assert created.status_code == 200
 
         def unexpected_update(*_args, **_kwargs):
-            pytest.fail(
-                "A maintenance window must not change from a coerced enabled value"
-            )
+            pytest.fail("A maintenance window must not change from a coerced enabled value")
 
         monkeypatch.setattr(api, "set_maintenance_window_enabled", unexpected_update)
         response = client.patch(
