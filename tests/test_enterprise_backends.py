@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pytest
+
 import enterprise_backends
 import enterprise_runtime
 
@@ -57,6 +59,45 @@ def test_unknown_backend_selection_fails_configuration(monkeypatch):
     monkeypatch.setenv("NETWATCH_DATABASE_BACKEND", "unknown")
     status = enterprise_runtime.enterprise_readiness()
     assert status["status"] == "not_ready"
+    assert "backend_configuration_invalid" in status["capabilities"]["blockers"]
+
+
+@pytest.mark.parametrize(
+    ("name", "field", "probe_name"),
+    [
+        ("NETWATCH_DATABASE_BACKEND", "database", "postgresql"),
+        ("NETWATCH_COORDINATION_BACKEND", "coordination", "redis"),
+        ("NETWATCH_OBJECT_STORAGE_BACKEND", "object_storage", "s3"),
+        ("NETWATCH_EVENT_SINK", "event_sink", "event_sink"),
+    ],
+)
+@pytest.mark.parametrize("value", ["", " \t "])
+def test_explicit_empty_backend_selection_fails_closed(
+    monkeypatch, name, field, probe_name, value
+):
+    selectors = (
+        "NETWATCH_DATABASE_BACKEND",
+        "NETWATCH_COORDINATION_BACKEND",
+        "NETWATCH_OBJECT_STORAGE_BACKEND",
+        "NETWATCH_EVENT_SINK",
+    )
+    for selector in selectors:
+        monkeypatch.delenv(selector, raising=False)
+    monkeypatch.setenv("NETWATCH_ENTERPRISE_MODE", "single_tenant")
+    monkeypatch.setenv(name, value)
+
+    configuration = enterprise_runtime.backend_configuration()
+    status = enterprise_runtime.enterprise_readiness()
+    probed_selection = status["capabilities"]["backend_probes"]["selected"]
+
+    assert configuration[field] == ""
+    assert probed_selection[field] == ""
+    assert status["capabilities"]["backend_probes"]["ready"] is False
+    assert (
+        status["capabilities"]["backend_probes"]["probes"][probe_name]["ready"] is False
+    )
+    assert status["status"] == "not_ready"
+    assert status["capabilities"]["configuration_valid"] is False
     assert "backend_configuration_invalid" in status["capabilities"]["blockers"]
 
 

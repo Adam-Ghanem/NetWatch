@@ -13,8 +13,10 @@ SUPPORTED_COORDINATION_BACKENDS = {"local", "redis"}
 SUPPORTED_OBJECT_BACKENDS = {"local", "s3"}
 
 
-def _value(name: str, default: str) -> str:
-    return os.getenv(name, default).strip().lower() or default
+def _backend_value(name: str, default: str) -> str:
+    """Use defaults only for absent selectors; explicit blanks stay invalid."""
+    raw = os.getenv(name)
+    return default if raw is None else raw.strip().lower()
 
 
 def enterprise_mode() -> str:
@@ -27,10 +29,10 @@ def enterprise_mode() -> str:
 
 def backend_configuration() -> dict[str, str]:
     return {
-        "database": _value("NETWATCH_DATABASE_BACKEND", "sqlite"),
-        "coordination": _value("NETWATCH_COORDINATION_BACKEND", "local"),
-        "object_storage": _value("NETWATCH_OBJECT_STORAGE_BACKEND", "local"),
-        "event_sink": _value("NETWATCH_EVENT_SINK", "local_outbox"),
+        "database": _backend_value("NETWATCH_DATABASE_BACKEND", "sqlite"),
+        "coordination": _backend_value("NETWATCH_COORDINATION_BACKEND", "local"),
+        "object_storage": _backend_value("NETWATCH_OBJECT_STORAGE_BACKEND", "local"),
+        "event_sink": _backend_value("NETWATCH_EVENT_SINK", "local_outbox"),
     }
 
 
