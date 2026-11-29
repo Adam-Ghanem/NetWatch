@@ -9,6 +9,7 @@ This document records the defensive controls used in NetWatch.
 - CIDR scans have a maximum host limit.
 - Scan actions require a permission checkbox.
 - Scan, host-check, traffic-capture, scheduled-policy, and offline-capture authorization confirmations are strict: JSON bodies accept only literal booleans, while offline-capture query flags accept only lowercase `true` or `false`. Coercible values such as `1`, `yes`, or `on` are rejected before work starts.
+- Operational control flags are strict JSON booleans too: scheduled scan-policy activation, maintenance-window enable/disable, and forced intelligence refresh reject coercible strings or integers before persistence, scheduler changes, or provider invocation. Existing defaults are unchanged.
 - API rate, concurrency, inventory, worker, and timeout inputs have upper bounds.
 - Scheduled policies accept only the same validated private CIDRs and have a 15-minute minimum interval.
 - Policy scope is immutable after Admin approval; changed scope requires a new approval record.
