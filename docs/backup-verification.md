@@ -10,6 +10,11 @@ can download a consistent snapshot. The verifier below works **offline** and
 - A positive NetWatch schema version and an optional exact expected version
 - Presence of critical tables: assets, scan_runs, network_observations,
   audit_log, operation_alerts, and service_findings
+- For schema 7 and later, validate every protected audit-event hash and
+  previous-hash link in order, require legacy blank-hash rows to precede the
+  protected segment, and require the keyed checkpoint to match the final event
+- Stream audit-event rows through the SQLite cursor instead of materializing the
+  full audit history in memory; only the bounded checkpoint query is buffered
 - SQLite foreign-key consistency (PRAGMA foreign_key_check)
 - Row counts for those tables
 - SHA-256 fingerprint; optionally match a digest supplied through a separately
@@ -75,8 +80,13 @@ example. That older result is not proof of recovery on a production platform.
 SHA-256 detects accidental transfer errors only when its expected digest comes
 from an independent trusted channel. It is **not a signature**, does not prove
 who created the backup, and cannot detect a malicious replacement accompanied
-by an altered digest. These checks do not verify the NetWatch audit HMAC chain;
-that requires the application and the original signing key.
+by an altered digest. For schema 7 and later, the verifier checks the audit-chain
+structure: protected event hashes and previous-hash links must be well-formed and
+continuous, legacy blank-hash rows may only precede the protected segment, and
+the keyed checkpoint must match the final protected event. It does **not**
+recompute event or checkpoint HMACs cryptographically; that requires the
+application and the original, separately managed signing key. Schemas older
+than 7 predate the keyed checkpoint and do not require `audit_chain_state`.
 
 The verifier also does **not** encrypt backups, upload/rotate them off-host,
 provide RTO/RPO guarantees, or establish multi-tenant/multi-replica readiness.
