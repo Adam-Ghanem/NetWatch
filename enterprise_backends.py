@@ -59,7 +59,8 @@ def probe_enterprise_backends() -> dict[str, Any]:
     database_url = _env("NETWATCH_DATABASE_URL")
     redis_url = _env("NETWATCH_REDIS_URL")
     s3_bucket = _env("NETWATCH_S3_BUCKET")
-    event_destination = _env("NETWATCH_EVENT_SINK_URL") or _env("NETWATCH_PUBSUB_TOPIC")
+    event_sink_url = _env("NETWATCH_EVENT_SINK_URL")
+    pubsub_topic = _env("NETWATCH_PUBSUB_TOPIC")
     postgres_dependency = _dependency("psycopg")
     redis_dependency = _dependency("redis")
     s3_dependency = _dependency("boto3")
@@ -121,20 +122,41 @@ def probe_enterprise_backends() -> dict[str, Any]:
         blockers=tuple(s3_blockers),
     )
 
-    external_events = event_sink in {"https", "pubsub"}
     event_blockers: list[str] = []
     if not event_sink_valid:
         event_blockers.append("NETWATCH_EVENT_SINK_invalid")
-    if external_events and not event_destination:
-        event_blockers.append("NETWATCH_EVENT_SINK_URL_or_PUBSUB_TOPIC_missing")
-    events = BackendProbe(
-        name="event_sink",
-        selected=external_events,
-        configured=bool(event_destination),
-        dependency_present=True,
-        ready=event_sink_valid and (not external_events or bool(event_destination)),
-        blockers=tuple(event_blockers),
-    )
+    if event_sink == "https":
+        if not event_sink_url:
+            event_blockers.append("NETWATCH_EVENT_SINK_URL_missing")
+        events = BackendProbe(
+            name="event_sink",
+            selected=True,
+            configured=bool(event_sink_url),
+            dependency_present=True,
+            ready=event_sink_valid and bool(event_sink_url),
+            blockers=tuple(event_blockers),
+        )
+    elif event_sink == "pubsub":
+        if not pubsub_topic:
+            event_blockers.append("NETWATCH_PUBSUB_TOPIC_missing")
+        event_blockers.append("NETWATCH_PUBSUB_ADAPTER_not_implemented")
+        events = BackendProbe(
+            name="event_sink",
+            selected=True,
+            configured=bool(pubsub_topic),
+            dependency_present=False,
+            ready=False,
+            blockers=tuple(event_blockers),
+        )
+    else:
+        events = BackendProbe(
+            name="event_sink",
+            selected=False,
+            configured=False,
+            dependency_present=event_sink == "local_outbox",
+            ready=event_sink == "local_outbox" and event_sink_valid,
+            blockers=tuple(event_blockers),
+        )
 
     probes = {probe.name: probe.as_dict() for probe in (postgres, redis, s3, events)}
     blockers = [blocker for probe in (postgres, redis, s3, events) for blocker in probe.blockers]
