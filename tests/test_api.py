@@ -1382,3 +1382,256 @@ def test_anthropic_without_key_never_uses_openai_fallback(monkeypatch, tmp_path)
     assert status.json()["available"] is False
     assert brief.status_code == 503
     assert local.status_code == 200
+
+
+@pytest.mark.parametrize(
+    ("path", "payload", "handler"),
+    [
+        ("/api/scan/network", {"cidr": "192.168.1.0/30"}, "scan_network"),
+        ("/api/scan/host", {"ip": "192.168.1.1"}, "profile_host"),
+        ("/api/traffic/capture", {"interface": "eth0"}, "capture_traffic"),
+        (
+            "/api/scan-policies",
+            {"name": "Strict authorization policy", "cidr": "192.168.90.0/30"},
+            "create_scan_policy",
+        ),
+    ],
+)
+@pytest.mark.parametrize("authorization", [1, 0, "true", "false", "yes", "on"])
+def test_sensitive_operations_require_literal_json_authorization_boolean(
+    monkeypatch, tmp_path, path, payload, handler, authorization
+):
+    def unexpected_operation(*_args, **_kwargs):
+        pytest.fail(f"{handler} must not run without a literal JSON boolean")
+
+    monkeypatch.setattr(api, handler, unexpected_operation)
+    with _client(monkeypatch, tmp_path) as client:
+        response = client.post(
+            path,
+            headers=API_HEADERS,
+            json={**payload, "authorized": authorization},
+        )
+
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize("authorization", [1, 0, "true", "false", "yes", "on"])
+def test_manual_policy_run_requires_literal_json_authorization_boolean(
+    monkeypatch, tmp_path, authorization
+):
+    with _client(monkeypatch, tmp_path) as client:
+        created = client.post(
+            "/api/scan-policies",
+            headers=API_HEADERS,
+            json={
+                "name": "Strict manual run policy",
+                "cidr": "192.168.91.0/30",
+                "authorized": True,
+            },
+        )
+        assert created.status_code == 200
+
+        def unexpected_scan(*_args, **_kwargs):
+            pytest.fail("A policy scan must not start without a literal JSON boolean")
+
+        monkeypatch.setattr(api, "scan_network", unexpected_scan)
+        response = client.post(
+            f"/api/scan-policies/{created.json()['policy']['id']}/run",
+            headers=API_HEADERS,
+            json={"authorized": authorization},
+        )
+
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/api/traffic/offline/analyze",
+        "/api/traffic/offline/export.json",
+        "/api/traffic/offline/observability.json",
+    ],
+)
+@pytest.mark.parametrize("authorization", ["1", "0", "yes", "no", "on", "off", "True", "FALSE", ""])
+def test_offline_capture_requires_canonical_authorization_query_value(
+    monkeypatch, tmp_path, path, authorization
+):
+    async def unexpected_read(_request):
+        pytest.fail(
+            "Offline capture bytes must not be read for a non-canonical authorization value"
+        )
+
+    monkeypatch.setattr(api, "_read_bounded_capture_upload", unexpected_read)
+    with _client(monkeypatch, tmp_path) as client:
+        response = client.post(
+            f"{path}?authorized={authorization}",
+            headers=API_HEADERS,
+            content=b"synthetic capture",
+        )
+
+    assert response.status_code == 422
+
+
+def test_offline_capture_accepts_literal_true_authorization_query(monkeypatch, tmp_path):
+    async def read_synthetic_capture(_request):
+        return b"synthetic capture"
+
+    monkeypatch.setattr(api, "_read_bounded_capture_upload", read_synthetic_capture)
+    monkeypatch.setattr(
+        api,
+        "analyze_capture_bytes",
+        lambda *_args, **_kwargs: {
+            "source": "synthetic",
+            "captured_packets": 1,
+            "flow_count": 0,
+        },
+    )
+    monkeypatch.setattr(api, "record_audit_event", lambda *_args, **_kwargs: None)
+
+    with _client(monkeypatch, tmp_path) as client:
+        response = client.post(
+            "/api/traffic/offline/analyze?authorized=true",
+            headers=API_HEADERS,
+            content=b"synthetic capture",
+        )
+
+    assert response.status_code == 200
+    assert response.json()["source"] == "synthetic"
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/api/traffic/offline/analyze",
+        "/api/traffic/offline/export.json",
+        "/api/traffic/offline/observability.json",
+    ],
+)
+def test_offline_capture_literal_false_query_is_denied_before_read(monkeypatch, tmp_path, path):
+    async def unexpected_read(_request):
+        pytest.fail("Offline capture bytes must not be read when authorization is false")
+
+    monkeypatch.setattr(api, "_read_bounded_capture_upload", unexpected_read)
+    with _client(monkeypatch, tmp_path) as client:
+        response = client.post(
+            f"{path}?authorized=false",
+            headers=API_HEADERS,
+            content=b"synthetic capture",
+        )
+
+    assert response.status_code == 403
+
+
+@pytest.mark.parametrize("enabled", [1, 0, "true", "false", "yes", "on"])
+def test_scan_policy_create_rejects_coercible_enabled_values(monkeypatch, tmp_path, enabled):
+    def unexpected_create(*_args, **_kwargs):
+        pytest.fail("A scan policy must not be created from a coerced enabled value")
+
+    monkeypatch.setattr(api, "create_scan_policy", unexpected_create)
+    with _client(monkeypatch, tmp_path) as client:
+        response = client.post(
+            "/api/scan-policies",
+            headers=API_HEADERS,
+            json={
+                "name": "Strict enabled policy",
+                "cidr": "192.168.92.0/30",
+                "authorized": True,
+                "enabled": enabled,
+            },
+        )
+
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize("enabled", [1, 0, "true", "false", "yes", "on"])
+def test_scan_policy_update_rejects_coercible_enabled_values(monkeypatch, tmp_path, enabled):
+    with _client(monkeypatch, tmp_path) as client:
+        created = client.post(
+            "/api/scan-policies",
+            headers=API_HEADERS,
+            json={
+                "name": "Strict update policy",
+                "cidr": "192.168.93.0/30",
+                "authorized": True,
+            },
+        )
+        assert created.status_code == 200
+
+        def unexpected_update(*_args, **_kwargs):
+            pytest.fail("A scan policy must not be updated from a coerced enabled value")
+
+        monkeypatch.setattr(api, "update_scan_policy", unexpected_update)
+        response = client.patch(
+            f"/api/scan-policies/{created.json()['policy']['id']}",
+            headers=API_HEADERS,
+            json={"enabled": enabled},
+        )
+
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize("enabled", [1, 0, "true", "false", "yes", "on"])
+def test_maintenance_window_create_rejects_coercible_enabled_values(monkeypatch, tmp_path, enabled):
+    def unexpected_create(*_args, **_kwargs):
+        pytest.fail("A maintenance window must not be created from a coerced enabled value")
+
+    monkeypatch.setattr(api, "create_maintenance_window", unexpected_create)
+    with _client(monkeypatch, tmp_path) as client:
+        response = client.post(
+            "/api/maintenance-windows",
+            headers=API_HEADERS,
+            json={
+                "name": "Strict enabled maintenance",
+                "starts_at": "2099-01-01T00:00:00+00:00",
+                "ends_at": "2099-01-01T01:00:00+00:00",
+                "enabled": enabled,
+            },
+        )
+
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize("enabled", [1, 0, "true", "false", "yes", "on"])
+def test_maintenance_window_update_rejects_coercible_enabled_values(monkeypatch, tmp_path, enabled):
+    with _client(monkeypatch, tmp_path) as client:
+        created = client.post(
+            "/api/maintenance-windows",
+            headers=API_HEADERS,
+            json={
+                "name": "Strict update maintenance",
+                "starts_at": "2099-01-01T00:00:00+00:00",
+                "ends_at": "2099-01-01T01:00:00+00:00",
+                "enabled": True,
+            },
+        )
+        assert created.status_code == 200
+
+        def unexpected_update(*_args, **_kwargs):
+            pytest.fail("A maintenance window must not change from a coerced enabled value")
+
+        monkeypatch.setattr(api, "set_maintenance_window_enabled", unexpected_update)
+        response = client.patch(
+            f"/api/maintenance-windows/{created.json()['window']['id']}",
+            headers=API_HEADERS,
+            json={"enabled": enabled},
+        )
+
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize("refresh", [1, 0, "true", "false", "yes", "on"])
+def test_intelligence_refresh_rejects_coercible_values_before_provider_call(
+    monkeypatch, tmp_path, refresh
+):
+    def unexpected_provider_call(*_args, **_kwargs):
+        pytest.fail("A provider call must not start from a coerced refresh value")
+
+    monkeypatch.setattr(api, "_produce_intelligence_brief", unexpected_provider_call)
+    with _client(monkeypatch, tmp_path) as client:
+        response = client.post(
+            "/api/intelligence/brief",
+            headers=API_HEADERS,
+            json={"refresh": refresh},
+        )
+
+    assert response.status_code == 422
