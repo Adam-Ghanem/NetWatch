@@ -13,6 +13,8 @@ can download a consistent snapshot. The verifier below works **offline** and
 - For schema 7 and later, validate every protected audit-event hash and
   previous-hash link in order, require legacy blank-hash rows to precede the
   protected segment, and require the keyed checkpoint to match the final event
+- Stream audit-event rows through the SQLite cursor instead of materializing the
+  full audit history in memory; only the bounded checkpoint query is buffered
 - SQLite foreign-key consistency (PRAGMA foreign_key_check)
 - Row counts for those tables
 - SHA-256 fingerprint; optionally match a digest supplied through a separately

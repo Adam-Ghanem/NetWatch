@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import os
 import sqlite3
+from typing import Any, Iterator
 
 import pytest
 
@@ -482,3 +483,56 @@ def test_backup_keeps_pre_chain_schema_6_compatible(tmp_path):
     counts = report["counts"]
     assert isinstance(counts, dict)
     assert "audit_chain_state" not in counts
+
+
+def test_backup_streams_audit_events_without_fetchall(tmp_path, monkeypatch):
+    path = tmp_path / "streamed-audit.sqlite3"
+    _backup(path, schema=7)
+    with sqlite3.connect(path) as connection:
+        connection.execute(
+            "INSERT INTO audit_log (id, previous_hash, event_hash) VALUES (1, ?, ?)",
+            ("0" * 64, "a" * 64),
+        )
+        connection.execute(
+            "INSERT INTO audit_chain_state "
+            "(id, last_event_id, last_event_hash, state_hmac, updated_at) "
+            "VALUES (1, 1, ?, ?, ?)",
+            ("a" * 64, "b" * 64, "2026-11-29T00:00:00Z"),
+        )
+
+    real_connect = sqlite3.connect
+
+    class NoFetchallCursor:
+        def __init__(self, cursor: sqlite3.Cursor) -> None:
+            self._cursor = cursor
+
+        def fetchall(self) -> list[tuple[Any, ...]]:
+            raise AssertionError("Audit events must be streamed, not fetched all at once.")
+
+        def __iter__(self) -> Iterator[tuple[Any, ...]]:
+            return iter(self._cursor)
+
+    class GuardedConnection:
+        def __init__(self, connection: sqlite3.Connection) -> None:
+            self._connection = connection
+
+        def execute(self, statement: str) -> sqlite3.Cursor | NoFetchallCursor:
+            cursor = self._connection.execute(statement)
+            if statement.lstrip().startswith(
+                "SELECT id, previous_hash, event_hash FROM audit_log"
+            ):
+                return NoFetchallCursor(cursor)
+            return cursor
+
+        def close(self) -> None:
+            self._connection.close()
+
+    def guarded_connect(*args: Any, **kwargs: Any) -> GuardedConnection:
+        return GuardedConnection(real_connect(*args, **kwargs))
+
+    monkeypatch.setattr(sqlite3, "connect", guarded_connect)
+
+    report = verify(path, expected_schema=7)
+
+    assert report["audit_chain_head_consistent"] is True
+

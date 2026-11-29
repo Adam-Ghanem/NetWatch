@@ -157,7 +157,7 @@ def verify(
 
             audit_events = connection.execute(
                 "SELECT id, previous_hash, event_hash FROM audit_log ORDER BY id ASC"
-            ).fetchall()
+            )
             state_rows = connection.execute(
                 "SELECT id, last_event_id, last_event_hash, state_hmac "
                 "FROM audit_chain_state ORDER BY id LIMIT 2"
