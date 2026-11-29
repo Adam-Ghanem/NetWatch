@@ -479,4 +479,6 @@ def test_backup_keeps_pre_chain_schema_6_compatible(tmp_path):
     report = verify(path, expected_schema=6)
 
     assert report["audit_chain_head_consistent"] is None
-    assert "audit_chain_state" not in report["counts"]
+    counts = report["counts"]
+    assert isinstance(counts, dict)
+    assert "audit_chain_state" not in counts
