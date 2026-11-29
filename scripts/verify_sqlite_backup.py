@@ -142,14 +142,10 @@ def verify(
                 ("audit_log", _AUDIT_LOG_CHAIN_COLUMNS),
                 ("audit_chain_state", _AUDIT_CHAIN_STATE_COLUMNS),
             ):
-                columns = {
-                    row[1] for row in connection.execute(f"PRAGMA table_info({table})")
-                }
+                columns = {row[1] for row in connection.execute(f"PRAGMA table_info({table})")}
                 absent = sorted(set(required) - columns)
                 if absent:
-                    raise ValueError(
-                        f"Missing required columns in {table}: {', '.join(absent)}."
-                    )
+                    raise ValueError(f"Missing required columns in {table}: {', '.join(absent)}.")
 
             latest = connection.execute(
                 "SELECT id, event_hash FROM audit_log ORDER BY id DESC LIMIT 1"
@@ -164,9 +160,7 @@ def verify(
 
             if latest is None:
                 if state is not None:
-                    raise ValueError(
-                        "Audit chain checkpoint exists without a latest audit event."
-                    )
+                    raise ValueError("Audit chain checkpoint exists without a latest audit event.")
             else:
                 latest_event_hash = latest[1]
                 if not isinstance(latest_event_hash, str):
@@ -179,9 +173,7 @@ def verify(
                 else:
                     if (
                         len(latest_event_hash) != 64
-                        or any(
-                            char not in "0123456789abcdef" for char in latest_event_hash
-                        )
+                        or any(char not in "0123456789abcdef" for char in latest_event_hash)
                     ):
                         raise ValueError("Latest audit event hash is malformed.")
                     if state is None:
@@ -193,9 +185,7 @@ def verify(
                         checkpoint_id = int(state[0])
                         checkpoint_event_id = int(state[1])
                     except (TypeError, ValueError, OverflowError) as exc:
-                        raise ValueError(
-                            "Audit chain checkpoint is malformed."
-                        ) from exc
+                        raise ValueError("Audit chain checkpoint is malformed.") from exc
 
                     checkpoint_hash = state[2]
                     checkpoint_hmac = state[3]
@@ -206,9 +196,7 @@ def verify(
                         or not hmac.compare_digest(checkpoint_hash, latest_event_hash)
                         or not isinstance(checkpoint_hmac, str)
                         or len(checkpoint_hmac) != 64
-                        or any(
-                            char not in "0123456789abcdef" for char in checkpoint_hmac
-                        )
+                        or any(char not in "0123456789abcdef" for char in checkpoint_hmac)
                     ):
                         raise ValueError(
                             "Audit chain checkpoint does not match the latest audit event."
