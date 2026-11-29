@@ -1268,7 +1268,8 @@ def test_retention_controls_are_admin_only_and_dry_run_first(monkeypatch, tmp_pa
 
 
 @pytest.mark.parametrize(
-    "confirmed", [1, 0, "true", "false", "yes", "no", "on", "off"]
+    "confirmed",
+    [1, 0, "true", "false", "yes", "no", "on", "off"],
 )
 def test_retention_cleanup_rejects_coercible_confirmation_before_cleanup(
     monkeypatch, tmp_path, confirmed
@@ -1288,7 +1289,8 @@ def test_retention_cleanup_rejects_coercible_confirmation_before_cleanup(
 
 
 @pytest.mark.parametrize(
-    "dry_run", [1, 0, "true", "false", "yes", "no", "on", "off"]
+    "dry_run",
+    [1, 0, "true", "false", "yes", "no", "on", "off"],
 )
 def test_retention_cleanup_rejects_coercible_dry_run_before_cleanup(
     monkeypatch, tmp_path, dry_run
