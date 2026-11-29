@@ -35,6 +35,12 @@ def _env(name: str) -> str:
     return os.getenv(name, "").strip()
 
 
+def _selection(name: str, default: str) -> str:
+    """Default only absent backend selectors; preserve explicit blank values."""
+    raw = os.getenv(name)
+    return default if raw is None else raw.strip().lower()
+
+
 def _dependency(name: str) -> bool:
     return importlib.util.find_spec(name) is not None
 
