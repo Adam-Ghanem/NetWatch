@@ -62,6 +62,39 @@ def test_unknown_backend_selection_fails_configuration(monkeypatch):
     assert "backend_configuration_invalid" in status["capabilities"]["blockers"]
 
 
+@pytest.mark.parametrize(
+    ("name", "field"),
+    [
+        ("NETWATCH_DATABASE_BACKEND", "database"),
+        ("NETWATCH_COORDINATION_BACKEND", "coordination"),
+        ("NETWATCH_OBJECT_STORAGE_BACKEND", "object_storage"),
+        ("NETWATCH_EVENT_SINK", "event_sink"),
+    ],
+)
+@pytest.mark.parametrize("value", ["", " \t "])
+def test_explicit_empty_backend_selection_fails_closed(monkeypatch, name, field, value):
+    selectors = (
+        "NETWATCH_DATABASE_BACKEND",
+        "NETWATCH_COORDINATION_BACKEND",
+        "NETWATCH_OBJECT_STORAGE_BACKEND",
+        "NETWATCH_EVENT_SINK",
+    )
+    for selector in selectors:
+        monkeypatch.delenv(selector, raising=False)
+    monkeypatch.setenv("NETWATCH_ENTERPRISE_MODE", "single_tenant")
+    monkeypatch.setenv(name, value)
+
+    configuration = enterprise_runtime.backend_configuration()
+    status = enterprise_runtime.enterprise_readiness()
+    probed_selection = status["capabilities"]["backend_probes"]["selected"]
+
+    assert configuration[field] == ""
+    assert probed_selection[field] == ""
+    assert status["status"] == "not_ready"
+    assert status["capabilities"]["configuration_valid"] is False
+    assert "backend_configuration_invalid" in status["capabilities"]["blockers"]
+
+
 def test_invalid_explicit_enterprise_mode_fails_closed(monkeypatch):
     monkeypatch.setenv("NETWATCH_ENTERPRISE_MODE", "shared_servcie")
 
