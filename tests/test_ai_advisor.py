@@ -396,6 +396,20 @@ def test_non_finite_provider_usage_counts_do_not_break_brief_parsing():
     assert result.output_tokens == 0
 
 
+@pytest.mark.parametrize("malformed", [True, 1.5])
+def test_non_integer_provider_usage_counts_are_ignored(malformed):
+    result = parse_openai_response(
+        {
+            "output_text": _brief_json(),
+            "usage": {"input_tokens": malformed, "output_tokens": malformed},
+        }
+    )
+
+    assert result.brief.risk_level == "High"
+    assert result.input_tokens == 0
+    assert result.output_tokens == 0
+
+
 def test_structured_provider_strings_are_individually_bounded():
     payload = json.loads(_brief_json())
     payload["key_observations"] = ["x" * 401]
