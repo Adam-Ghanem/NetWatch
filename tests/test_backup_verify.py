@@ -453,7 +453,6 @@ def test_backup_accepts_legacy_prefix_before_protected_audit_chain(tmp_path):
 
     assert report["audit_chain_head_consistent"] is True
 
-
 def test_backup_rejects_checkpoint_without_latest_protected_event(tmp_path):
     path = tmp_path / "orphan-audit-checkpoint.sqlite3"
     _backup(path, schema=7)
@@ -518,9 +517,7 @@ def test_backup_streams_audit_events_without_fetchall(tmp_path, monkeypatch):
 
         def execute(self, statement: str) -> sqlite3.Cursor | NoFetchallCursor:
             cursor = self._connection.execute(statement)
-            if statement.lstrip().startswith(
-                "SELECT id, previous_hash, event_hash FROM audit_log"
-            ):
+            if statement.lstrip().startswith("SELECT id, previous_hash, event_hash FROM audit_log"):
                 return NoFetchallCursor(cursor)
             return cursor
 
@@ -535,4 +532,3 @@ def test_backup_streams_audit_events_without_fetchall(tmp_path, monkeypatch):
     report = verify(path, expected_schema=7)
 
     assert report["audit_chain_head_consistent"] is True
-
