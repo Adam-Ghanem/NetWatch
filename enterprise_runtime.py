@@ -41,7 +41,7 @@ def _backend_valid(configuration: dict[str, str]) -> bool:
         configuration["database"] in SUPPORTED_DATABASE_BACKENDS
         and configuration["coordination"] in SUPPORTED_COORDINATION_BACKENDS
         and configuration["object_storage"] in SUPPORTED_OBJECT_BACKENDS
-        and configuration["event_sink"] in {"local_outbox", "https", "pubsub"}
+        and configuration["event_sink"] in {"local_outbox", "https"}
     )
 
 
@@ -53,7 +53,7 @@ def capability_status() -> dict[str, Any]:
         configuration["database"] == "postgresql"
         and configuration["coordination"] == "redis"
         and configuration["object_storage"] == "s3"
-        and configuration["event_sink"] in {"https", "pubsub"}
+        and configuration["event_sink"] == "https"
     )
     backend_probes = probe_enterprise_backends()
     shared_service_ready = mode == "shared_service" and shared_backends_selected
