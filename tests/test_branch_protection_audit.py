@@ -3,6 +3,7 @@ from __future__ import annotations
 import http.client
 import json
 import urllib.error
+import urllib.request
 from pathlib import Path
 
 import pytest
@@ -345,3 +346,65 @@ def test_repository_validation_rejects_url_and_extra_path():
         audit._validate_repo("https://github.com/owner/repo")
     with pytest.raises(ValueError, match="owner/name"):
         audit._validate_repo("owner/repo/extra")
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://api.github.com/repos/owner/repo",
+        "https://api.github.com.evil.example/repos/owner/repo",
+        "https://attacker.example/repos/owner/repo",
+        "https://synthetic-token@api.github.com/repos/owner/repo",
+    ],
+)
+def test_api_get_rejects_noncanonical_origins_before_opening(url, monkeypatch):
+    def unexpected_open(*_args, **_kwargs):
+        raise AssertionError("The opener must not be constructed for an untrusted origin.")
+
+    monkeypatch.setattr(audit.urllib.request, "build_opener", unexpected_open)
+
+    with pytest.raises(ValueError, match="configured HTTPS origin"):
+        audit._api_get(url, "synthetic-token")
+
+
+def test_api_get_rejects_redirects_without_following_or_forwarding_credentials(monkeypatch):
+    observed_requests = []
+    redirect_handlers = []
+
+    class RedirectingOpener:
+        def open(self, request, timeout):
+            observed_requests.append((request.full_url, request.get_header("Authorization")))
+            raise urllib.error.HTTPError(
+                request.full_url,
+                302,
+                "Found",
+                http.client.HTTPMessage(),
+                None,
+            )
+
+    def fake_build_opener(*handlers):
+        redirect_handlers.extend(handlers)
+        return RedirectingOpener()
+
+    monkeypatch.setattr(audit.urllib.request, "build_opener", fake_build_opener)
+
+    with pytest.raises(RuntimeError, match="HTTP 302"):
+        audit._api_get("https://api.github.com/repos/owner/repo", "synthetic-token")
+
+    assert observed_requests == [
+        ("https://api.github.com/repos/owner/repo", "Bearer synthetic-token")
+    ]
+    assert len(redirect_handlers) == 1
+    handler = redirect_handlers[0]
+    assert isinstance(handler, audit._RejectRedirects)
+    assert (
+        handler.redirect_request(
+            urllib.request.Request("https://api.github.com/repos/owner/repo"),
+            None,
+            302,
+            "Found",
+            http.client.HTTPMessage(),
+            "https://attacker.example/collect",
+        )
+        is None
+    )
