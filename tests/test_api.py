@@ -934,6 +934,109 @@ def test_admin_maintenance_window_pauses_manual_policy_runs(monkeypatch, tmp_pat
     assert viewer_create.status_code == 403
     assert disabled.json()["window"]["enabled"] is False
     assert allowed.status_code == 200
+    with inventory_store._connect() as conn:
+        maintenance_actions = [
+            str(row["action"])
+            for row in conn.execute(
+                """
+                SELECT action FROM audit_log
+                WHERE action IN ('maintenance_window_created', 'maintenance_window_updated')
+                ORDER BY id ASC
+                """
+            )
+        ]
+    assert maintenance_actions == [
+        "maintenance_window_created",
+        "maintenance_window_updated",
+    ]
+
+
+def test_maintenance_window_create_rolls_back_when_audit_append_fails(
+    monkeypatch, tmp_path
+):
+    original = inventory_store.record_audit_event_in_transaction
+
+    def fail_after_append(conn, *args, **kwargs):
+        original(conn, *args, **kwargs)
+        raise RuntimeError("simulated maintenance audit failure")
+
+    monkeypatch.setattr(
+        inventory_store, "record_audit_event_in_transaction", fail_after_append
+    )
+    now = datetime.now(timezone.utc)
+    with _client(monkeypatch, tmp_path) as client:
+        with pytest.raises(RuntimeError, match="simulated maintenance audit failure"):
+            client.post(
+                "/api/maintenance-windows",
+                headers=API_HEADERS,
+                json={
+                    "name": "Atomic create",
+                    "starts_at": (now - timedelta(minutes=1)).isoformat(),
+                    "ends_at": (now + timedelta(hours=1)).isoformat(),
+                    "enabled": True,
+                },
+            )
+
+    with inventory_store._connect() as conn:
+        windows = int(
+            conn.execute("SELECT COUNT(*) FROM maintenance_windows").fetchone()[0]
+        )
+        events = int(
+            conn.execute(
+                "SELECT COUNT(*) FROM audit_log WHERE action = 'maintenance_window_created'"
+            ).fetchone()[0]
+        )
+    assert windows == 0
+    assert events == 0
+
+
+def test_maintenance_window_update_rolls_back_when_audit_append_fails(
+    monkeypatch, tmp_path
+):
+    now = datetime.now(timezone.utc)
+    with _client(monkeypatch, tmp_path) as client:
+        created = client.post(
+            "/api/maintenance-windows",
+            headers=API_HEADERS,
+            json={
+                "name": "Atomic update",
+                "starts_at": (now - timedelta(minutes=1)).isoformat(),
+                "ends_at": (now + timedelta(hours=1)).isoformat(),
+                "enabled": True,
+            },
+        )
+        assert created.status_code == 200
+        window_id = created.json()["window"]["id"]
+
+        original = inventory_store.record_audit_event_in_transaction
+
+        def fail_after_append(conn, *args, **kwargs):
+            original(conn, *args, **kwargs)
+            raise RuntimeError("simulated maintenance audit failure")
+
+        monkeypatch.setattr(
+            inventory_store, "record_audit_event_in_transaction", fail_after_append
+        )
+        with pytest.raises(RuntimeError, match="simulated maintenance audit failure"):
+            client.patch(
+                f"/api/maintenance-windows/{window_id}",
+                headers=API_HEADERS,
+                json={"enabled": False},
+            )
+
+    with inventory_store._connect() as conn:
+        window = conn.execute(
+            "SELECT enabled FROM maintenance_windows WHERE id = ?",
+            (window_id,),
+        ).fetchone()
+        events = int(
+            conn.execute(
+                "SELECT COUNT(*) FROM audit_log WHERE action = 'maintenance_window_updated'"
+            ).fetchone()[0]
+        )
+    assert window is not None
+    assert int(window["enabled"]) == 1
+    assert events == 0
 
 
 def test_alert_case_assignment_resolution_and_filters(monkeypatch, tmp_path):

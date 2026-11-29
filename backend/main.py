@@ -1902,20 +1902,12 @@ def save_maintenance_window(
             policy_id=payload.policy_id,
             enabled=payload.enabled,
             created_by=context.actor_id,
+            audit_context={"actor_role": context.role, **context.audit_fields},
         )
     except KeyError as exc:
         raise HTTPException(status_code=404, detail="Scan policy was not found.") from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    target = window["policy_cidr"] or "all approved scan policies"
-    record_audit_event(
-        context.role,
-        "maintenance_window_created",
-        target,
-        "completed",
-        f"Maintenance window {window['name']} saved; enabled={window['enabled']}.",
-        **context.audit_fields,
-    )
     return {"window": window}
 
 
@@ -1926,18 +1918,13 @@ def edit_maintenance_window(
     context: AuthContext = Depends(require_audited_admin_access),
 ) -> dict[str, Any]:
     try:
-        window = set_maintenance_window_enabled(window_id, enabled=payload.enabled)
+        window = set_maintenance_window_enabled(
+            window_id,
+            enabled=payload.enabled,
+            audit_context={"actor_role": context.role, **context.audit_fields},
+        )
     except KeyError as exc:
         raise HTTPException(status_code=404, detail="Maintenance window was not found.") from exc
-    target = window["policy_cidr"] or "all approved scan policies"
-    record_audit_event(
-        context.role,
-        "maintenance_window_updated",
-        target,
-        "completed",
-        f"Maintenance window {window['name']} enabled={window['enabled']}.",
-        **context.audit_fields,
-    )
     return {"window": window}
 
 

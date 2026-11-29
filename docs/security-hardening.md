@@ -62,7 +62,7 @@ logs/netwatch.log
 
 These files can contain internal IP information and should not be shared publicly.
 
-Asset/company context, approved policies, maintenance windows, operational cases, operations audit records, durable outbox events, and idempotent jobs are stored in SQLite in the compatibility and single-tenant modes. Audit, case, policy, maintenance, outbox, and job retention are bounded by their worker/event-sink policies, and raw role keys are never written to audit details. Unresolved repeats are deduplicated, closure requires a resolution note, and outbox/job claims use bounded leases with dedupe keys and retry limits.
+Asset/company context, approved policies, maintenance windows, operational cases, operations audit records, durable outbox events, and idempotent jobs are stored in SQLite in the compatibility and single-tenant modes. Maintenance-window creation and enable/disable changes append their audit event in the same SQLite transaction; if the audit append or chain update fails, the operational change rolls back. Audit, case, policy, maintenance, outbox, and job retention are bounded by their worker/event-sink policies, and raw role keys are never written to audit details. Unresolved repeats are deduplicated, closure requires a resolution note, and outbox/job claims use bounded leases with dedupe keys and retry limits.
 
 The authenticated metrics endpoint exports only fixed numeric counters. It does not use target, IP, hostname, owner, or free-text labels. It includes outbox pending/dead-letter and job active/failed gauges without payloads. Intelligence metrics are counts only and contain no model prompts, responses, safety identifiers, user identifiers, or targets.
 
