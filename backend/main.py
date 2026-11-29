@@ -435,7 +435,7 @@ class ScanPolicyCreateRequest(BaseModel):
         ge=SCAN_POLICY_MIN_INTERVAL_MINUTES,
         le=SCAN_POLICY_MAX_INTERVAL_MINUTES,
     )
-    enabled: bool = False
+    enabled: StrictBool = False
     authorized: StrictBool = Field(
         default=False,
         description="Confirm durable authorization for this scheduled target.",
@@ -449,7 +449,7 @@ class ScanPolicyUpdateRequest(BaseModel):
         ge=SCAN_POLICY_MIN_INTERVAL_MINUTES,
         le=SCAN_POLICY_MAX_INTERVAL_MINUTES,
     )
-    enabled: bool | None = None
+    enabled: StrictBool | None = None
 
 
 class PolicyRunRequest(BaseModel):
@@ -465,11 +465,11 @@ class MaintenanceWindowCreateRequest(BaseModel):
     ends_at: str = Field(min_length=20, max_length=40)
     reason: str = Field(default="", max_length=500)
     policy_id: int | None = Field(default=None, ge=1)
-    enabled: bool = True
+    enabled: StrictBool = True
 
 
 class MaintenanceWindowUpdateRequest(BaseModel):
-    enabled: bool
+    enabled: StrictBool
 
 
 class AlertUpdateRequest(BaseModel):
@@ -479,7 +479,7 @@ class AlertUpdateRequest(BaseModel):
 
 
 class IntelligenceBriefRequest(BaseModel):
-    refresh: bool = False
+    refresh: StrictBool = False
 
 
 class RetentionCleanupRequest(BaseModel):
