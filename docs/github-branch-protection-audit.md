@@ -84,3 +84,31 @@ parameters, and bypass-actor collections before evaluating policy. If GitHub
 returns an incomplete or malformed nested shape, the result is **inconclusive**
 (exit code 2); the helper does not crash or infer that the branch is compliant
 or noncompliant from an unreadable policy document.
+
+
+## Hourly scheduled evidence workflow — 2026-11-29
+
+After this change is merged to the default branch, `.github/workflows/branch-protection-audit.yml`
+runs the read-only audit every hour at minute 17 UTC and supports manual
+`workflow_dispatch`. GitHub schedules can be delayed under load; this is periodic
+evidence collection, not a real-time guarantee. The job is restricted to
+`refs/heads/main` and has no `push`, `pull_request`, or `pull_request_target`
+trigger, so untrusted PR code never receives the audit credential.
+
+The workflow's `GITHUB_TOKEN` permission is limited to `contents: read` for
+checkout. To inspect classic branch protection and full ruleset details, create
+a fine-grained token scoped only to this repository with **Metadata: read** and
+**Administration: read**, then store it as the repository Actions secret
+`NETWATCH_BRANCH_AUDIT_TOKEN`. Do not grant write permissions. The workflow
+passes the secret only through the `GH_TOKEN` environment variable to the
+existing API client; the token is not printed or included in the JSON report.
+The client continues to enforce the canonical HTTPS GitHub API origin and
+reject redirects.
+
+If the secret is absent, the workflow makes no policy API request, uploads a
+JSON report with status `skipped`, and emits a warning; a skipped run is not
+evidence of compliance. With a token configured, the workflow uploads the
+JSON report for 30 days before failing the job on a noncompliant (exit 1) or
+inconclusive (exit 2) result. A compliant result exits successfully. No
+branch-protection settings, rulesets, refs, deployments, or network targets
+are modified.

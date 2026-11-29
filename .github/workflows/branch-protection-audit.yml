@@ -1,0 +1,93 @@
+name: Branch Protection Audit
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: branch-protection-audit-main
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.12"
+
+      - name: Run read-only branch protection audit
+        id: audit
+        shell: bash
+        env:
+          AUDIT_TOKEN: ${{ secrets.NETWATCH_BRANCH_AUDIT_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+
+          if [[ -z "${AUDIT_TOKEN}" ]]; then
+            cat > branch-protection-report.json <<'JSON'
+          {
+            "ok": null,
+            "status": "skipped",
+            "reason": "Configure NETWATCH_BRANCH_AUDIT_TOKEN with repository-scoped Metadata: read and Administration: read access."
+          }
+          JSON
+            echo "exit_code=0" >> "${GITHUB_OUTPUT}"
+            {
+              echo "### Branch protection audit: skipped"
+              echo
+              echo "Configure the repository secret NETWATCH_BRANCH_AUDIT_TOKEN to enable detailed read-only policy checks."
+            } >> "${GITHUB_STEP_SUMMARY}"
+            echo "::warning::Branch protection audit skipped because NETWATCH_BRANCH_AUDIT_TOKEN is not configured."
+            exit 0
+          fi
+
+          report_tmp="$(mktemp)"
+          set +e
+          GH_TOKEN="${AUDIT_TOKEN}" python scripts/audit_github_branch_protection.py --repo "${REPOSITORY}" --branch main > "${report_tmp}"
+          audit_exit=$?
+          set -e
+
+          if [[ ! -s "${report_tmp}" || "${audit_exit}" -gt 2 ]]; then
+            printf '%s\\n' '{"ok":null,"status":"inconclusive","reason":"Audit helper exited without a valid JSON report."}' > branch-protection-report.json
+            audit_exit=2
+          else
+            mv "${report_tmp}" branch-protection-report.json
+          fi
+          rm -f "${report_tmp}"
+
+          echo "exit_code=${audit_exit}" >> "${GITHUB_OUTPUT}"
+          cat branch-protection-report.json
+
+          case "${audit_exit}" in
+            0) echo "### Main branch protection: compliant" >> "${GITHUB_STEP_SUMMARY}" ;;
+            1) echo "### Main branch protection: noncompliant" >> "${GITHUB_STEP_SUMMARY}" ;;
+            2) echo "### Main branch protection: inconclusive" >> "${GITHUB_STEP_SUMMARY}" ;;
+          esac
+
+      - name: Upload read-only audit evidence
+        if: always() && hashFiles('branch-protection-report.json') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: branch-protection-audit-${{ github.run_id }}
+          path: branch-protection-report.json
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Fail when compliance is not established
+        if: steps.audit.outputs.exit_code != '0'
+        run: |
+          echo "::error::Main branch protection is noncompliant or could not be verified. Inspect the uploaded JSON artifact."
+          exit 1
