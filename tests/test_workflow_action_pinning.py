@@ -116,3 +116,24 @@ def test_python_coverage_oidc_job_skips_fork_pull_requests() -> None:
         "if: github.event_name != 'pull_request' || "
         "github.event.pull_request.head.repo.full_name == github.repository"
     ) in coverage_job
+
+
+
+def test_python_ci_keeps_oidc_permission_confined_to_coverage_job() -> None:
+    workflow = (WORKFLOW_DIR / "python-ci.yml").read_text(encoding="utf-8")
+    workflow_permissions, jobs = workflow.split("\njobs:\n", maxsplit=1)
+
+    assert "\npermissions:\n  contents: read\n" in workflow_permissions
+    assert "id-token: write" not in workflow_permissions
+
+    test_job, coverage_job = jobs.split("\n  coverage:\n", maxsplit=1)
+    test_permissions = test_job.split("\n    permissions:\n", maxsplit=1)[1].split(
+        "\n\n    steps:", maxsplit=1
+    )[0]
+    coverage_permissions = coverage_job.split("\n    permissions:\n", maxsplit=1)[1].split(
+        "\n    steps:\n", maxsplit=1
+    )[0]
+
+    assert test_permissions == "      contents: read"
+    assert coverage_permissions == "      contents: read\n      id-token: write"
+    assert workflow.count("id-token: write") == 1

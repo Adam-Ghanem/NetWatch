@@ -67,6 +67,7 @@ OIDC token minting out of the test/dependency execution job; the dedicated
 coverage job still trusts its pinned checkout, artifact actions, Codecov
 uploader, and nested github-script action, so those components require normal
 supply-chain review.
+ The workflow contract regression also asserts that workflow-level and Python test-job permissions contain only `contents: read`, and that the sole `id-token: write` permission is confined to the coverage job.
 
 The artifact handoff uses the official immutable release commits:
 - `actions/upload-artifact@v7`:
