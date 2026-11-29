@@ -453,6 +453,7 @@ def test_backup_accepts_legacy_prefix_before_protected_audit_chain(tmp_path):
 
     assert report["audit_chain_head_consistent"] is True
 
+
 def test_backup_rejects_checkpoint_without_latest_protected_event(tmp_path):
     path = tmp_path / "orphan-audit-checkpoint.sqlite3"
     _backup(path, schema=7)
