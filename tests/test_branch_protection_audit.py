@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import http.client
+import io
 import json
 import urllib.error
 import urllib.request
@@ -405,7 +406,7 @@ def test_api_get_rejects_redirects_without_following_or_forwarding_credentials(m
     assert (
         handler.redirect_request(
             urllib.request.Request("https://api.github.com/repos/owner/repo"),
-            None,
+            io.BytesIO(),
             302,
             "Found",
             http.client.HTTPMessage(),
