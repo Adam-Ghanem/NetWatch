@@ -963,6 +963,129 @@ def test_due_scheduler_cycle_runs_claimed_policy_with_system_audit(monkeypatch, 
     assert audit[0]["action"] == "scheduled_network_scan"
 
 
+@pytest.mark.parametrize(
+    ("failure", "expected_status"),
+    [
+        (api.HTTPException(status_code=429, detail="scan capacity reached"), "deferred"),
+        (RuntimeError("scanner unavailable"), "failed"),
+    ],
+)
+def test_scan_policy_failure_status_and_audit_commit_together(
+    monkeypatch, tmp_path, failure, expected_status
+):
+    with _client(monkeypatch, tmp_path) as client:
+        created = client.post(
+            "/api/scan-policies",
+            headers=API_HEADERS,
+            json={
+                "name": "Scheduled failure audit",
+                "cidr": "10.22.0.0/30",
+                "interval_minutes": 60,
+                "enabled": True,
+                "authorized": True,
+            },
+        )
+        assert created.status_code == 200
+        policy = created.json()["policy"]
+
+        def fail_scan(*_args, **_kwargs):
+            raise failure
+
+        monkeypatch.setattr(api, "_execute_network_scan", fail_scan)
+        with pytest.raises(type(failure)):
+            api._run_scan_policy(
+                policy,
+                actor_role="scheduler",
+                action="scheduled_network_scan",
+                actor_id="system:scheduler",
+                auth_method="system",
+                request_id="scheduled-failure-test",
+            )
+
+        saved = operations_store.get_scan_policy(policy["id"])
+        with inventory_store._connect() as conn:
+            event = conn.execute(
+                """
+                SELECT * FROM audit_log
+                WHERE action = 'scheduled_network_scan'
+                ORDER BY id DESC LIMIT 1
+                """
+            ).fetchone()
+
+    assert saved["last_status"] == expected_status
+    assert event is not None
+    assert event["outcome"] == expected_status
+    assert event["actor_role"] == "scheduler"
+    assert event["actor_id"] == "system:scheduler"
+    assert event["auth_method"] == "system"
+    assert event["request_id"] == "scheduled-failure-test"
+    assert event["target"] == "10.22.0.0/30"
+
+
+def test_scan_policy_failure_status_rolls_back_when_audit_append_fails(
+    monkeypatch, tmp_path
+):
+    with _client(monkeypatch, tmp_path) as client:
+        created = client.post(
+            "/api/scan-policies",
+            headers=API_HEADERS,
+            json={
+                "name": "Scheduled rollback audit",
+                "cidr": "10.23.0.0/30",
+                "interval_minutes": 60,
+                "enabled": True,
+                "authorized": True,
+            },
+        )
+        assert created.status_code == 200
+        policy = created.json()["policy"]
+        with inventory_store._connect() as conn:
+            conn.execute(
+                "UPDATE scan_policies SET last_status = 'running' WHERE id = ?",
+                (policy["id"],),
+            )
+
+        original = inventory_store.record_audit_event_in_transaction
+
+        def fail_after_append(conn, *args, **kwargs):
+            original(conn, *args, **kwargs)
+            raise RuntimeError("simulated scan completion audit failure")
+
+        monkeypatch.setattr(
+            inventory_store, "record_audit_event_in_transaction", fail_after_append
+        )
+
+        def fail_scan(*_args, **_kwargs):
+            raise RuntimeError("scanner unavailable")
+
+        monkeypatch.setattr(api, "_execute_network_scan", fail_scan)
+        with pytest.raises(
+            RuntimeError, match="simulated scan completion audit failure"
+        ):
+            api._run_scan_policy(
+                policy,
+                actor_role="scheduler",
+                action="scheduled_network_scan",
+                actor_id="system:scheduler",
+                auth_method="system",
+                request_id="scheduled-rollback-test",
+            )
+
+        saved = operations_store.get_scan_policy(policy["id"])
+        with inventory_store._connect() as conn:
+            events = int(
+                conn.execute(
+                    """
+                    SELECT COUNT(*) FROM audit_log
+                    WHERE action = 'scheduled_network_scan'
+                    """
+                ).fetchone()[0]
+            )
+
+    assert saved["last_status"] == "running"
+    assert events == 0
+
+
 def test_admin_maintenance_window_pauses_manual_policy_runs(monkeypatch, tmp_path):
     monkeypatch.setattr(api, "scan_network", lambda _: [])
     now = datetime.now(timezone.utc)
