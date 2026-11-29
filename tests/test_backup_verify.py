@@ -290,7 +290,6 @@ def test_backup_rejects_missing_observation_linkage_columns(tmp_path, column):
         verify(path, expected_schema=10)
 
 
-
 def _insert_audit_checkpoint(
     path,
     *,
@@ -336,7 +335,9 @@ def test_backup_rejects_missing_audit_chain_state_for_schema_7(tmp_path):
     with sqlite3.connect(path) as connection:
         connection.execute("DROP TABLE audit_chain_state")
 
-    with pytest.raises(ValueError, match="Missing required NetWatch table: audit_chain_state"):
+    with pytest.raises(
+        ValueError, match="Missing required NetWatch table: audit_chain_state"
+    ):
         verify(path, expected_schema=7)
 
 
