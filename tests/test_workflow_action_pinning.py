@@ -118,7 +118,6 @@ def test_python_coverage_oidc_job_skips_fork_pull_requests() -> None:
     ) in coverage_job
 
 
-
 def test_python_ci_keeps_oidc_permission_confined_to_coverage_job() -> None:
     workflow = (WORKFLOW_DIR / "python-ci.yml").read_text(encoding="utf-8")
     workflow_permissions, jobs = workflow.split("\njobs:\n", maxsplit=1)
