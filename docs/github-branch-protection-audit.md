@@ -69,3 +69,8 @@ before treating the detailed policy as verified.
 
 No network discovery, application traffic, production changes, or provider API
 calls are involved.
+
+
+## API credential redirect boundary
+
+The audit client accepts requests only for the configured HTTPS GitHub API origin (https://api.github.com) and rejects HTTP redirects instead of following them. This prevents a bearer token supplied through GH_TOKEN or GITHUB_TOKEN from being forwarded to an alternate host through a redirect response. An unexpected 3xx response is reported as an API failure; do not enable redirect following without an explicit same-origin policy and regression coverage.
