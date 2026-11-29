@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Operational alert status, assignment, and resolution updates now commit atomically with their audit-chain event; audit append failures roll back the alert change.
+
 - Approved scan-policy creation and updates now commit with their audit-chain events in one SQLite transaction; audit append failures roll back the policy mutation.
 
 - Maintenance-window creation and enable/disable changes now commit with their audit-chain event in one SQLite transaction; audit append failures roll back the operational change.
