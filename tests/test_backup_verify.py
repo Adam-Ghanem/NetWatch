@@ -30,8 +30,20 @@ def _backup(path, *, schema=10):
                 connection.execute(
                     "CREATE TABLE scan_runs (id INTEGER PRIMARY KEY, created_at TEXT)"
                 )
+            elif table == "audit_log":
+                connection.execute(
+                    "CREATE TABLE audit_log ("
+                    "id INTEGER PRIMARY KEY, created_at TEXT, actor_role TEXT, actor_id TEXT, "
+                    "auth_method TEXT, request_id TEXT, action TEXT, target TEXT, outcome TEXT, "
+                    "details TEXT, previous_hash TEXT, event_hash TEXT)"
+                )
             else:
                 connection.execute(f"CREATE TABLE {table} (id INTEGER PRIMARY KEY)")
+        connection.execute(
+            "CREATE TABLE audit_chain_state ("
+            "id INTEGER PRIMARY KEY CHECK (id = 1), last_event_id INTEGER NOT NULL, "
+            "last_event_hash TEXT NOT NULL, state_hmac TEXT NOT NULL, updated_at TEXT NOT NULL)"
+        )
         connection.execute("INSERT INTO assets DEFAULT VALUES")
 
 
@@ -276,3 +288,124 @@ def test_backup_rejects_missing_observation_linkage_columns(tmp_path, column):
 
     with pytest.raises(ValueError, match=f"network_observations: {column}"):
         verify(path, expected_schema=10)
+
+
+
+def _insert_audit_checkpoint(
+    path,
+    *,
+    event_id=1,
+    event_hash="a" * 64,
+    checkpoint_event_id=1,
+    checkpoint_hash=None,
+):
+    with sqlite3.connect(path) as connection:
+        connection.execute(
+            "INSERT INTO audit_log (id, event_hash) VALUES (?, ?)",
+            (event_id, event_hash),
+        )
+        connection.execute(
+            "INSERT INTO audit_chain_state "
+            "(id, last_event_id, last_event_hash, state_hmac, updated_at) "
+            "VALUES (1, ?, ?, ?, ?)",
+            (
+                checkpoint_event_id,
+                checkpoint_hash or event_hash,
+                "b" * 64,
+                "2026-11-29T00:00:00Z",
+            ),
+        )
+
+
+def test_backup_verification_checks_schema_7_audit_chain_head(tmp_path):
+    path = tmp_path / "audit-chain.sqlite3"
+    _backup(path, schema=7)
+    _insert_audit_checkpoint(path)
+
+    report = verify(path, expected_schema=7)
+
+    assert report["audit_chain_head_consistent"] is True
+    counts = report["counts"]
+    assert isinstance(counts, dict)
+    assert counts["audit_chain_state"] == 1
+
+
+def test_backup_rejects_missing_audit_chain_state_for_schema_7(tmp_path):
+    path = tmp_path / "missing-audit-chain-state.sqlite3"
+    _backup(path, schema=7)
+    with sqlite3.connect(path) as connection:
+        connection.execute("DROP TABLE audit_chain_state")
+
+    with pytest.raises(ValueError, match="Missing required NetWatch table: audit_chain_state"):
+        verify(path, expected_schema=7)
+
+
+def test_backup_rejects_missing_audit_chain_columns_for_schema_7(tmp_path):
+    path = tmp_path / "missing-audit-chain-column.sqlite3"
+    _backup(path, schema=7)
+    with sqlite3.connect(path) as connection:
+        connection.execute("ALTER TABLE audit_log DROP COLUMN event_hash")
+
+    with pytest.raises(ValueError, match="audit_log: event_hash"):
+        verify(path, expected_schema=7)
+
+
+def test_backup_rejects_missing_checkpoint_for_protected_audit_event(tmp_path):
+    path = tmp_path / "missing-audit-checkpoint.sqlite3"
+    _backup(path, schema=7)
+    with sqlite3.connect(path) as connection:
+        connection.execute(
+            "INSERT INTO audit_log (id, event_hash) VALUES (1, ?)",
+            ("a" * 64,),
+        )
+
+    with pytest.raises(ValueError, match="checkpoint is missing"):
+        verify(path, expected_schema=7)
+
+
+@pytest.mark.parametrize(
+    ("checkpoint_event_id", "checkpoint_hash"),
+    [(2, "a" * 64), (1, "c" * 64)],
+)
+def test_backup_rejects_stale_audit_chain_checkpoint(
+    tmp_path, checkpoint_event_id, checkpoint_hash
+):
+    path = tmp_path / "stale-audit-checkpoint.sqlite3"
+    _backup(path, schema=7)
+    _insert_audit_checkpoint(
+        path,
+        checkpoint_event_id=checkpoint_event_id,
+        checkpoint_hash=checkpoint_hash,
+    )
+
+    with pytest.raises(ValueError, match="does not match the latest audit event"):
+        verify(path, expected_schema=7)
+
+
+def test_backup_rejects_checkpoint_without_latest_protected_event(tmp_path):
+    path = tmp_path / "orphan-audit-checkpoint.sqlite3"
+    _backup(path, schema=7)
+    with sqlite3.connect(path) as connection:
+        connection.execute(
+            "INSERT INTO audit_chain_state "
+            "(id, last_event_id, last_event_hash, state_hmac, updated_at) "
+            "VALUES (1, 1, ?, ?, ?)",
+            ("a" * 64, "b" * 64, "2026-11-29T00:00:00Z"),
+        )
+
+    with pytest.raises(ValueError, match="without a latest audit event"):
+        verify(path, expected_schema=7)
+
+
+def test_backup_keeps_pre_chain_schema_6_compatible(tmp_path):
+    path = tmp_path / "legacy-schema-6.sqlite3"
+    _backup(path, schema=6)
+    with sqlite3.connect(path) as connection:
+        connection.execute("DROP TABLE audit_chain_state")
+        connection.execute("ALTER TABLE audit_log DROP COLUMN event_hash")
+        connection.execute("ALTER TABLE audit_log DROP COLUMN previous_hash")
+
+    report = verify(path, expected_schema=6)
+
+    assert report["audit_chain_head_consistent"] is None
+    assert "audit_chain_state" not in report["counts"]
