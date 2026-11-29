@@ -258,22 +258,16 @@ def test_network_scan_commits_snapshot_and_audit_together(monkeypatch, tmp_path)
     assert response.status_code == 200
     assert response.json()["alerts_created"] == 1
     with sqlite3.connect(tmp_path / "netwatch.db") as conn:
-        scan = conn.execute(
-            "SELECT scan_type, target, summary FROM scan_runs"
-        ).fetchone()
-        asset = conn.execute(
-            "SELECT ip_address, status FROM assets"
-        ).fetchone()
+        scan = conn.execute("SELECT scan_type, target, summary FROM scan_runs").fetchone()
+        asset = conn.execute("SELECT ip_address, status FROM assets").fetchone()
         observation = conn.execute(
             "SELECT scan_run_id, ip_address, observed FROM network_observations"
         ).fetchone()
-        audit = conn.execute(
-            """
+        audit = conn.execute("""
             SELECT action, target, outcome, actor_role, actor_id,
                    auth_method, request_id, details
             FROM audit_log
-            """
-        ).fetchone()
+            """).fetchone()
 
     assert scan is not None
     assert scan[:2] == ("network", "192.168.1.0/30")
