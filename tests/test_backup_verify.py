@@ -540,9 +540,7 @@ def test_backup_rejects_fractional_audit_checkpoint_event_id(tmp_path):
     _backup(path, schema=7)
     _insert_audit_checkpoint(path)
     with sqlite3.connect(path) as connection:
-        connection.execute(
-            "UPDATE audit_chain_state SET last_event_id = 1.5 WHERE id = 1"
-        )
+        connection.execute("UPDATE audit_chain_state SET last_event_id = 1.5 WHERE id = 1")
 
     with pytest.raises(ValueError, match="Audit chain checkpoint is malformed"):
         verify(path, expected_schema=7)
