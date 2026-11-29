@@ -324,16 +324,21 @@ def test_cli_does_not_assume_hidden_ruleset_bypass_actors_are_empty(monkeypatch,
 
 
 def test_permission_denial_is_inconclusive_and_does_not_echo_response_body(monkeypatch):
-    def forbidden(_request, timeout):
-        raise urllib.error.HTTPError(
-            "https://api.github.com/private",
-            403,
-            "Forbidden",
-            hdrs=http.client.HTTPMessage(),
-            fp=None,
-        )
+    class ForbiddenOpener:
+        def open(self, request, timeout):
+            raise urllib.error.HTTPError(
+                request.full_url,
+                403,
+                "Forbidden",
+                hdrs=http.client.HTTPMessage(),
+                fp=None,
+            )
 
-    monkeypatch.setattr(audit.urllib.request, "urlopen", forbidden)
+    monkeypatch.setattr(
+        audit.urllib.request,
+        "build_opener",
+        lambda *_handlers: ForbiddenOpener(),
+    )
 
     with pytest.raises(PermissionError, match="Administration: read") as error:
         audit._api_get("https://api.github.com/private", "synthetic-token")
