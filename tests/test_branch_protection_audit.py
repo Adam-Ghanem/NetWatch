@@ -374,7 +374,7 @@ def test_api_get_rejects_noncanonical_origins_before_opening(url, monkeypatch):
 
 def test_api_get_rejects_redirects_without_following_or_forwarding_credentials(monkeypatch):
     observed_requests = []
-    redirect_handlers = []
+    redirect_handlers: list[urllib.request.HTTPRedirectHandler] = []
 
     class RedirectingOpener:
         def open(self, request, timeout):
@@ -400,7 +400,7 @@ def test_api_get_rejects_redirects_without_following_or_forwarding_credentials(m
         ("https://api.github.com/repos/owner/repo", "Bearer synthetic-token")
     ]
     assert len(redirect_handlers) == 1
-    handler = redirect_handlers[0]
+    handler: urllib.request.HTTPRedirectHandler = redirect_handlers[0]
     assert isinstance(handler, audit._RejectRedirects)
     assert (
         handler.redirect_request(
