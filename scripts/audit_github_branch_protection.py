@@ -91,28 +91,38 @@ def _validate_ruleset_detail(detail: Any) -> dict[str, Any]:
             raise RuntimeError("GitHub returned malformed ruleset rule; audit is inconclusive.")
         parameters = rule.get("parameters")
         if parameters is not None and not isinstance(parameters, dict):
-            raise RuntimeError("GitHub returned malformed ruleset parameters; audit is inconclusive.")
+            raise RuntimeError(
+                "GitHub returned malformed ruleset parameters; audit is inconclusive."
+            )
 
     bypass_actors = detail.get("bypass_actors")
     if bypass_actors is not None and (
         not isinstance(bypass_actors, list)
         or any(not isinstance(actor, dict) for actor in bypass_actors)
     ):
-        raise RuntimeError("GitHub returned malformed ruleset bypass actors; audit is inconclusive.")
+        raise RuntimeError(
+            "GitHub returned malformed ruleset bypass actors; audit is inconclusive."
+        )
 
     if detail["target"] == "branch":
         conditions = detail["conditions"]
         if not isinstance(conditions, dict):
-            raise RuntimeError("GitHub returned malformed branch ruleset conditions; audit is inconclusive.")
+            raise RuntimeError(
+                "GitHub returned malformed branch ruleset conditions; audit is inconclusive."
+            )
         ref_name = conditions.get("ref_name")
         if not isinstance(ref_name, dict):
-            raise RuntimeError("GitHub returned malformed branch ref conditions; audit is inconclusive.")
+            raise RuntimeError(
+                "GitHub returned malformed branch ref conditions; audit is inconclusive."
+            )
         for field in ("include", "exclude"):
             patterns = ref_name.get(field)
             if not isinstance(patterns, list) or any(
                 not isinstance(pattern, str) or not pattern for pattern in patterns
             ):
-                raise RuntimeError("GitHub returned malformed branch ref patterns; audit is inconclusive.")
+                raise RuntimeError(
+                    "GitHub returned malformed branch ref patterns; audit is inconclusive."
+                )
 
     return detail
 
@@ -240,7 +250,9 @@ def evaluate_policy(
     """Evaluate classic protection and active rulesets without changing GitHub."""
     try:
         if not isinstance(rulesets, list):
-            raise RuntimeError("GitHub returned an invalid ruleset collection; audit is inconclusive.")
+            raise RuntimeError(
+                "GitHub returned an invalid ruleset collection; audit is inconclusive."
+            )
         rulesets = [_validate_ruleset_detail(ruleset) for ruleset in rulesets]
     except RuntimeError as exc:
         return {
