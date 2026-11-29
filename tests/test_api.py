@@ -1329,12 +1329,12 @@ def test_retention_cleanup_rejects_coercible_integer_options_before_cleanup(
     assert response.status_code == 422
 
 
-def test_retention_cleanup_accepts_literal_boolean_confirmation(monkeypatch, tmp_path):
+def test_retention_cleanup_accepts_literal_boolean_and_integer_inputs(monkeypatch, tmp_path):
     calls = []
 
     def fake_cleanup(**kwargs):
         calls.append(kwargs)
-        return {"older_than_days": None, "total": 0}
+        return {"older_than_days": kwargs["older_than_days"], "total": 0}
 
     monkeypatch.setattr(api, "cleanup_retention", fake_cleanup)
     monkeypatch.setattr(api, "record_audit_event", lambda *_args, **_kwargs: None)
@@ -1342,11 +1342,16 @@ def test_retention_cleanup_accepts_literal_boolean_confirmation(monkeypatch, tmp
         response = client.post(
             "/api/retention/cleanup",
             headers=API_HEADERS,
-            json={"dry_run": False, "confirmed": True},
+            json={
+                "older_than_days": 30,
+                "max_rows": 500,
+                "dry_run": False,
+                "confirmed": True,
+            },
         )
 
     assert response.status_code == 200
-    assert calls == [{"older_than_days": None, "dry_run": False, "max_rows": None}]
+    assert calls == [{"older_than_days": 30, "dry_run": False, "max_rows": 500}]
 
 
 def test_readiness_center_is_admin_only_and_fail_closed(monkeypatch, tmp_path):
