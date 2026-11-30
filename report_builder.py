@@ -24,7 +24,9 @@ def _with_address_family(df: pd.DataFrame | None) -> pd.DataFrame:
     if df is None:
         return pd.DataFrame()
     result = df.copy()
-    ip_column = next((name for name in ("ip_address", "IP Address") if name in result.columns), None)
+    ip_column = next(
+        (name for name in ("ip_address", "IP Address") if name in result.columns), None
+    )
     if ip_column is None:
         return result
     if "address_family" in result.columns:
