@@ -138,6 +138,7 @@ def test_python_coverage_oidc_job_skips_fork_pull_requests() -> None:
         "github.event.pull_request.head.repo.full_name == github.repository"
     ) in coverage_job
 
+
 def test_checkout_steps_do_not_persist_github_token_credentials() -> None:
     for workflow_name in ("python-ci.yml", "security-ci.yml"):
         lines = (WORKFLOW_DIR / workflow_name).read_text(encoding="utf-8").splitlines()
