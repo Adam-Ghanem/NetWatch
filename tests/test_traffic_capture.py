@@ -224,3 +224,116 @@ def test_capture_socket_is_closed_when_bind_permission_is_denied(monkeypatch):
         )
 
     assert handle.closed is True
+
+def _ipv6_frame(
+    payload: bytes,
+    *,
+    next_header: int = 6,
+    declared_payload_length: int | None = None,
+) -> bytes:
+    destination_mac = bytes.fromhex("286C07000001")
+    source_mac = bytes.fromhex("001CB3000001")
+    ethernet = destination_mac + source_mac + struct.pack("!H", 0x86DD)
+    payload_length = len(payload) if declared_payload_length is None else declared_payload_length
+    ipv6 = struct.pack(
+        "!IHBB16s16s",
+        6 << 28,
+        payload_length,
+        next_header,
+        64,
+        socket.inet_pton(socket.AF_INET6, "fd00::10"),
+        socket.inet_pton(socket.AF_INET6, "fd00::20"),
+    )
+    return ethernet + ipv6 + payload
+
+
+def test_ipv4_total_length_excludes_ethernet_padding_from_transport_evidence():
+    frame = _tcp_frame()
+    ipv4 = bytearray(frame[14:34])
+    ipv4[2:4] = (20).to_bytes(2, "big")
+    padded_frame = frame[:14] + bytes(ipv4) + frame[34:]
+
+    record = parse_ethernet_frame(padded_frame, 1)
+
+    assert record is not None
+    assert record["protocol"] == "IPv4"
+    assert record["source_port"] is None
+    assert record["destination_port"] is None
+    assert "_protocol_event" not in record
+
+
+def test_ipv4_non_initial_fragment_does_not_claim_transport_ports():
+    frame = _tcp_frame()
+    ipv4 = bytearray(frame[14:34])
+    ipv4[6:8] = (1).to_bytes(2, "big")
+    fragmented_frame = frame[:14] + bytes(ipv4) + frame[34:]
+
+    record = parse_ethernet_frame(fragmented_frame, 1)
+
+    assert record is not None
+    assert record["protocol"] == "IPv4"
+    assert record["ipv4_fragmented"] is True
+    assert record["ipv4_first_fragment"] is False
+    assert record["source_port"] is None
+    assert record["destination_port"] is None
+    assert "_protocol_event" not in record
+
+
+def test_ipv4_total_length_shorter_than_header_is_rejected():
+    frame = _tcp_frame()
+    ipv4 = bytearray(frame[14:34])
+    ipv4[0] = 0x46
+    ipv4[2:4] = (20).to_bytes(2, "big")
+    malformed_frame = frame[:14] + bytes(ipv4) + frame[34:]
+
+    assert parse_ethernet_frame(malformed_frame, 1) is None
+
+
+def test_udp_length_bounds_protocol_metadata_within_the_datagram():
+    dns_query = (
+        struct.pack("!HHHHHH", 1, 0x0100, 1, 0, 0, 0)
+        + b"\x07example\x03com\x00"
+        + struct.pack("!HH", 1, 1)
+    )
+    padded_frame = _vlan_udp_frame() + dns_query
+
+    record = parse_ethernet_frame(padded_frame, 1)
+
+    assert record is not None
+    assert record["protocol"] == "UDP"
+    assert record["source_port"] == 53_000
+    assert record["destination_port"] == 53
+    assert "_protocol_event" not in record
+
+
+def test_ipv6_payload_length_excludes_ethernet_padding_from_transport_evidence():
+    tcp = _tcp_frame()[34:]
+    padded_frame = _ipv6_frame(b"") + tcp
+
+    record = parse_ethernet_frame(padded_frame, 1)
+
+    assert record is not None
+    assert record["protocol"] == "IPv6"
+    assert record["source_port"] is None
+    assert record["destination_port"] is None
+    assert "_protocol_event" not in record
+
+
+def test_ipv6_extension_headers_cannot_be_completed_from_ethernet_padding():
+    tcp = _tcp_frame()[34:]
+    oversized_extension = bytes([6, 2]) + bytes(6) + bytes(16)
+    padded_frame = _ipv6_frame(
+        oversized_extension + tcp,
+        next_header=0,
+        declared_payload_length=8,
+    )
+
+    record = parse_ethernet_frame(padded_frame, 1)
+
+    assert record is not None
+    assert record["protocol"] == "IPv6"
+    assert record["ipv6_transport_complete"] is False
+    assert record["source_port"] is None
+    assert record["destination_port"] is None
+    assert "_protocol_event" not in record
+
