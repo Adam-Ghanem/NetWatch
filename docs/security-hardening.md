@@ -71,3 +71,25 @@ Admin snapshot downloads use SQLite's backup API instead of copying live databas
 ## Remaining production requirements
 
 For a remote or multi-user production deployment, place NetWatch behind an approved OIDC-aware TLS gateway, configure dedicated least-privilege groups, inject managed secrets, export audit/log evidence to append-only storage, configure provider spend/rate controls, automate encrypted off-host backups with restore drills, and complete monitoring, report approval, AI/privacy, retention, and deployment security reviews. The `shared_service` mode fails closed until external workers with leader election, shared transactional storage, distributed rate/quota state, object storage, tenant/resource policy enforcement, and migration tests are deployed. Selecting the mode alone never enables active-active behavior.
+
+## Live capture packet boundaries
+
+The live Ethernet parser treats the IP-declared packet length as the boundary
+for transport and protocol metadata:
+
+- IPv4 total length must cover the complete IPv4 header. Parsing is clipped to
+  the declared datagram end, so Ethernet padding cannot supply TCP/UDP headers
+  or DNS, HTTP, and TLS evidence.
+- Non-initial IPv4 fragments are not interpreted as transport headers. First
+  fragments are parsed only within the bytes present in that fragment; NetWatch
+  does not reassemble fragments.
+- IPv6 extension-header traversal and transport parsing are clipped to the
+  declared IPv6 payload length. Padding cannot complete a truncated extension
+  chain or fabricate upper-layer metadata.
+- TCP data-offset/header bounds and UDP minimum/declared lengths are checked.
+  UDP protocol metadata is additionally clipped to the UDP datagram length.
+- These checks affect metadata confidence only. Capture remains metadata-only;
+  packet payloads are not retained, and no additional probes are sent.
+
+Regression tests use synthetic Ethernet frames and never open network sockets.
+
