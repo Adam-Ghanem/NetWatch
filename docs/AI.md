@@ -52,6 +52,14 @@ closed. Existing OpenAI installations continue to use OpenAI by default.
 - No provider has network scan, shell or remediation tools.
 - The app enforces rate/concurrency/time limits, daily AI budgets and
   provider/model-specific caching. Configure spend/rate caps at the provider.
+- Unset provider limits keep their existing defaults. Explicitly empty,
+  non-decimal, negative, or non-ASCII timeout/token/concurrency/rate settings
+  use conservative bounds instead: 5-second timeout, 256 output tokens, one
+  concurrent request, one request per rate window, and a 24-hour rate window.
+  Valid numeric values keep the existing 5–60 second, 256–4,000 token,
+  1–8 concurrent, 1–100 request, and 60–86,400 second bounds. Docker Compose
+  preserves explicit empty values so they reach this validation. The separate
+  daily request budget is unchanged by this setting-level hardening.
 - OpenAI Responses uses `store=false`; Claude Messages uses structured output.
   Check the chosen provider's privacy and retention terms separately before
   enabling external AI on company networks.
