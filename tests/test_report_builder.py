@@ -1,6 +1,7 @@
 import pandas as pd
+import reportlab.platypus
 
-from report_builder import build_html_report, build_markdown_report, summarize_ports
+from report_builder import build_html_report, build_markdown_report, build_pdf_report, summarize_ports
 
 
 def test_summarize_ports_counts_open_and_risk():
@@ -249,3 +250,25 @@ def test_reports_label_ipv4_ipv6_and_unknown_without_mutating_inputs():
     assert "address_family" not in hosts.columns
     assert "address_family" not in ports.columns
     assert "address_family" not in changes.columns
+
+
+def test_pdf_report_includes_canonical_address_family(monkeypatch):
+    captured_tables = []
+    original_table = reportlab.platypus.Table
+
+    def recording_table(data, *args, **kwargs):
+        captured_tables.append(data)
+        return original_table(data, *args, **kwargs)
+
+    monkeypatch.setattr(reportlab.platypus, "Table", recording_table)
+
+    hosts = pd.DataFrame([{"ip_address": "2001:db8::20"}])
+    pdf = build_pdf_report(hosts, pd.DataFrame())
+
+    assert pdf.startswith(b"%PDF")
+    assert any(
+        any(str(cell) == "address_family" for row in table for cell in row)
+        and any(str(cell) == "ipv6" for row in table for cell in row)
+        for table in captured_tables
+    )
+    assert "address_family" not in hosts.columns
