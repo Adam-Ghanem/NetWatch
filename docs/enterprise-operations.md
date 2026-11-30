@@ -49,6 +49,11 @@ observed; delivery remains outside the transaction. The Admin status response
 reports `durable_sla_breach_enabled` separately from
 `durable_alert_created_enabled`.
 
+The database initializer creates the SLA idempotency ledger additively with
+`CREATE TABLE IF NOT EXISTS`; upgrading a database that already contains
+notification receipts preserves those rows. A migration regression exercises
+that pre-ledger database shape before enabling durable SLA receipts.
+
 **Limitations:** this is **at-least-once**, not exactly-once delivery. If NetWatch
 crashes after a webhook accepts a notification but before local acknowledgement,
 the same event may be sent again. Consumers should deduplicate the stable
