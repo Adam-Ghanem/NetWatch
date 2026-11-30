@@ -136,6 +136,7 @@ def test_sla_breach_is_durable_and_deduplicated_after_claim_reset(monkeypatch, t
     result = outbox.process_notification_receipts_once()
     assert result["delivered"] == 2
     assert set(delivered_events) == {"alert_created", "sla_breached"}
+    operations_store._sla_notified_alert_ids.clear()
 
 
 def test_delivery_recovers_after_restart_and_records_receipt(monkeypatch, tmp_path):
