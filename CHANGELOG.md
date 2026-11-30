@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added canonical `address_family` labels (`ipv4`, `ipv6`, `unknown`) to IP-bearing Markdown, HTML, and PDF report sections without changing scan scope or caller data.
+
 - Upgraded `cryptography` to 50.0.0 to resolve the dependency vulnerability identified by the security audit.
 - Added a protected per-asset evidence timeline API and Inventory dashboard panel combining discovery changes, direct checks, and network observations with IPv4 validation and bounded limits.
 - Added storage and API regression coverage for timeline scoping, bounded results, authentication, and invalid targets.
