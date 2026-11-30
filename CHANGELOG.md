@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Improved screen-reader feedback for the local role-key visibility toggle with explicit control and pressed-state semantics; credential storage behavior is unchanged.
+- Marked dashboard form-status messages as polite atomic live regions so assistive technology announces progress, success, and error updates without moving focus.
 - Upgraded `cryptography` to 50.0.0 to resolve the dependency vulnerability identified by the security audit.
 - Added a protected per-asset evidence timeline API and Inventory dashboard panel combining discovery changes, direct checks, and network observations with IPv4 validation and bounded limits.
 - Added storage and API regression coverage for timeline scoping, bounded results, authentication, and invalid targets.
