@@ -140,11 +140,7 @@ def test_python_coverage_oidc_job_skips_fork_pull_requests() -> None:
 
 def test_checkout_steps_do_not_persist_github_token_credentials() -> None:
     for workflow_name in ("python-ci.yml", "security-ci.yml"):
-        lines = (
-            (WORKFLOW_DIR / workflow_name)
-            .read_text(encoding="utf-8")
-            .splitlines()
-        )
+        lines = (WORKFLOW_DIR / workflow_name).read_text(encoding="utf-8").splitlines()
         checkout_count = 0
         for index, line in enumerate(lines):
             if not re.search(r"\buses:\s*actions/checkout@[0-9a-f]{40}\b", line):
@@ -160,8 +156,5 @@ def test_checkout_steps_do_not_persist_github_token_credentials() -> None:
             assert any(
                 re.fullmatch(r"\s+persist-credentials:\s*false\s*", candidate)
                 for candidate in block
-            ), (
-                f"{workflow_name}: checkout must not persist its GitHub token "
-                "in .git/config"
-            )
+            ), f"{workflow_name}: checkout must not persist credentials"
         assert checkout_count > 0, f"{workflow_name}: expected at least one checkout step"
