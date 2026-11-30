@@ -339,6 +339,51 @@ def test_asset_context_is_normalized_and_recorded_in_audit_log(monkeypatch, tmp_
     assert audit[0]["target"] == "192.168.1.50"
 
 
+def test_asset_context_and_audit_retention_roll_back_together(monkeypatch, tmp_path):
+    _use_temporary_database(monkeypatch, tmp_path)
+    inventory_store.upsert_hosts([{"IP Address": "192.168.1.51"}])
+    monkeypatch.setattr(inventory_store, "MAX_AUDIT_LOG_ENTRIES", 1)
+    inventory_store.record_audit_event(
+        "admin",
+        "preexisting_event",
+        "192.168.1.51",
+        "completed",
+        "Existing audit evidence.",
+    )
+    previous_audit = inventory_store.recent_audit_log(10)
+    original_prune = inventory_store._prune_audit_log
+
+    def fail_after_pruning(conn):
+        original_prune(conn)
+        raise RuntimeError("injected audit retention failure")
+
+    monkeypatch.setattr(inventory_store, "_prune_audit_log", fail_after_pruning)
+
+    with pytest.raises(RuntimeError, match="injected audit retention failure"):
+        inventory_store.update_asset_context(
+            "192.168.1.51",
+            owner="Platform Team",
+            department="IT",
+            location="Casablanca HQ",
+            criticality="Critical",
+            notes="Core internal service",
+            actor_role="admin",
+        )
+
+    asset = inventory_store.asset_inventory()[0]
+    audit = inventory_store.recent_audit_log(10)
+
+    assert asset["owner"] == ""
+    assert asset["department"] == ""
+    assert asset["location"] == ""
+    assert asset["criticality"] == "Medium"
+    assert asset["notes"] == ""
+    assert asset["context_updated_at"] == ""
+    assert len(audit) == len(previous_audit) == 1
+    assert audit[0]["id"] == previous_audit[0]["id"]
+    assert audit[0]["action"] == "preexisting_event"
+
+
 def test_asset_context_rejects_unknown_assets_and_criticality(monkeypatch, tmp_path):
     _use_temporary_database(monkeypatch, tmp_path)
     inventory_store.upsert_hosts([{"IP Address": "192.168.1.60"}])
