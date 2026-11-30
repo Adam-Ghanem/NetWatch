@@ -544,3 +544,20 @@ def test_backup_rejects_fractional_audit_checkpoint_event_id(tmp_path):
 
     with pytest.raises(ValueError, match="Audit chain checkpoint is malformed"):
         verify(path, expected_schema=7)
+
+
+def test_backup_rejects_text_audit_checkpoint_event_id(tmp_path):
+    path = tmp_path / "text-audit-checkpoint.sqlite3"
+    _backup(path, schema=7)
+    _insert_audit_checkpoint(path)
+    with sqlite3.connect(path) as connection:
+        connection.execute(
+            "UPDATE audit_chain_state SET last_event_id = 'not-an-id' WHERE id = 1"
+        )
+        stored_type = connection.execute(
+            "SELECT typeof(last_event_id) FROM audit_chain_state WHERE id = 1"
+        ).fetchone()[0]
+
+    assert stored_type == "text"
+    with pytest.raises(ValueError, match="Audit chain checkpoint is malformed"):
+        verify(path, expected_schema=7)
