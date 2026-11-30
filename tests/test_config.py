@@ -34,7 +34,6 @@ def test_env_bool_accepts_known_values_and_fails_closed(monkeypatch):
     assert config._env_bool("NETWATCH_TEST_BOOL", True) is False
 
 
-
 def test_env_interval_seconds_uses_default_and_clamps_numeric_values(monkeypatch):
     name = "NETWATCH_TEST_INTERVAL"
     monkeypatch.delenv(name, raising=False)
@@ -42,7 +41,12 @@ def test_env_interval_seconds_uses_default_and_clamps_numeric_values(monkeypatch
 
     assert parse(name, 3600, minimum=3600, maximum=86400) == 3600
 
-    for raw, expected in (("3600", 3600), ("86400", 86400), ("30", 3600), ("90000", 86400)):
+    for raw, expected in (
+        ("3600", 3600),
+        ("86400", 86400),
+        ("30", 3600),
+        ("90000", 86400),
+    ):
         monkeypatch.setenv(name, raw)
         assert parse(name, 3600, minimum=3600, maximum=86400) == expected
 
@@ -75,12 +79,12 @@ def test_invalid_auto_interval_disables_opt_in_in_fresh_process(raw):
     env = os.environ.copy()
     env["NETWATCH_AI_AUTO_ANALYSIS_ENABLED"] = "true"
     env["NETWATCH_AI_AUTO_INTERVAL_SECONDS"] = raw
+    command = (
+        "import config; print("
+        "config.AI_AUTO_INTERVAL_SECONDS, config.AI_AUTO_ANALYSIS_ENABLED)"
+    )
     completed = subprocess.run(
-        [
-            sys.executable,
-            "-c",
-            "import config; print(config.AI_AUTO_INTERVAL_SECONDS, config.AI_AUTO_ANALYSIS_ENABLED)",
-        ],
+        [sys.executable, "-c", command],
         cwd=Path(__file__).resolve().parents[1],
         env=env,
         capture_output=True,
@@ -126,4 +130,28 @@ def test_compose_preserves_explicit_empty_auto_interval():
     compose_path = Path(__file__).resolve().parents[1] / "docker-compose.yml"
     compose = compose_path.read_text(encoding="utf-8")
 
-    assert 'NETWATCH_AI_AUTO_INTERVAL_SECONDS: "${NETWATCH_AI_AUTO_INTERVAL_SECONDS-3600}"' in compose
+    assert (
+        'NETWATCH_AI_AUTO_INTERVAL_SECONDS: "${NETWATCH_AI_AUTO_INTERVAL_SECONDS-3600}"'
+        in compose
+    )
+
+
+def test_unset_auto_interval_preserves_hourly_opt_in_in_fresh_process():
+    env = os.environ.copy()
+    env["NETWATCH_AI_AUTO_ANALYSIS_ENABLED"] = "true"
+    env.pop("NETWATCH_AI_AUTO_INTERVAL_SECONDS", None)
+    command = (
+        "import config; print("
+        "config.AI_AUTO_INTERVAL_SECONDS, config.AI_AUTO_ANALYSIS_ENABLED)"
+    )
+    completed = subprocess.run(
+        [sys.executable, "-c", command],
+        cwd=Path(__file__).resolve().parents[1],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=True,
+    )
+
+    assert completed.stdout.strip() == "3600 True"
