@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Route SLA-breach notifications through the opt-in SQLite outbox with stable event IDs, restart-safe deduplication, and deidentified payloads; retain the legacy best-effort path when durable delivery is disabled.
+- Preserve SLA notification idempotency after terminal receipt retention with payload-free markers that are pruned alongside their owning alerts.
+- Verify that database initialization adds the SLA deduplication ledger without deleting or rewriting existing durable notification receipts.
+
 - Upgraded `cryptography` to 50.0.0 to resolve the dependency vulnerability identified by the security audit.
 - Added a protected per-asset evidence timeline API and Inventory dashboard panel combining discovery changes, direct checks, and network observations with IPv4 validation and bounded limits.
 - Added storage and API regression coverage for timeline scoping, bounded results, authentication, and invalid targets.

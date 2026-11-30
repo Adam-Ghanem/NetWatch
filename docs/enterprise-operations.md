@@ -37,15 +37,31 @@ per cycle, applies bounded retries, and marks exhausted deliveries dead.
 Only allowlisted notification payloads are retained, deidentified by default;
 raw targets are stored **only** when `NETWATCH_NOTIFY_INCLUDE_RAW_TARGETS=true`.
 Admin `GET /api/notifications/status` shows receipt status and counters, not
-webhook URLs, serialized payloads or secrets.
+webhook URLs, serialized payloads or secrets. When durable notifications are
+enabled, the outbox also records first SLA-breach events with stable
+alert/event/channel IDs, so a process restart cannot enqueue a duplicate event.
+A payload-free idempotency marker is stored separately from the delivery receipt;
+terminal receipt retention can remove the payload without making an old overdue
+alert eligible for a second SLA notification. The marker is removed when its
+owning alert is pruned from the bounded alert table. SLA-breach receipts are
+inserted in their own SQLite transaction when the overdue transition is
+observed; delivery remains outside the transaction. The Admin status response
+reports `durable_sla_breach_enabled` separately from
+`durable_alert_created_enabled`.
+
+The database initializer creates the SLA idempotency ledger additively with
+`CREATE TABLE IF NOT EXISTS`; upgrading a database that already contains
+notification receipts preserves those rows. A migration regression exercises
+that pre-ledger database shape before enabling durable SLA receipts.
 
 **Limitations:** this is **at-least-once**, not exactly-once delivery. If NetWatch
 crashes after a webhook accepts a notification but before local acknowledgement,
 the same event may be sent again. Consumers should deduplicate the stable
-`event_id`. SLA-breach notifications retain their legacy non-durable path for
-now. Existing in-memory alerts are not backfilled. Pending receipts persist
-across restarts but depend on the single local SQLite volume; protect it with
-backups and disk encryption. Do not scale the SQLite worker across replicas.
+`event_id`. When durable notifications are disabled, SLA-breach notifications
+retain their legacy in-memory best-effort path. Existing in-memory alerts are
+not backfilled. Pending receipts persist across restarts but depend on the
+single local SQLite volume; protect it with backups and disk encryption. Do not
+scale the SQLite worker across replicas.
 
 ## Incident response
 

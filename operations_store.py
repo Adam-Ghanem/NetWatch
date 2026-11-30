@@ -18,9 +18,13 @@ from config import (
     SCAN_POLICY_MIN_INTERVAL_MINUTES,
 )
 from enterprise_store import enqueue_outbox_event, enterprise_queue_status
-from notification_outbox import enqueue_notification_receipts
+from notification_outbox import (
+    enqueue_notification_receipts,
+    prune_notification_event_dedup,
+)
 from notifications import (
     NotificationResult,
+    alert_meets_notification_threshold,
     durable_notifications_enabled,
     enqueue_alert_notification,
     notifications_enabled,
@@ -808,7 +812,7 @@ def _release_sla_notification(alert_id: int) -> None:
 
 
 def notify_overdue_alert_transitions(*, now: str | None = None) -> int:
-    """Attempt one notification when an unresolved alert first crosses its SLA."""
+    """Queue durable SLA receipts or attempt one legacy notification per alert."""
     if not notifications_enabled():
         return 0
     _, connect = _database_modules()
@@ -830,6 +834,21 @@ def notify_overdue_alert_transitions(*, now: str | None = None) -> int:
         if not _claim_sla_notification(alert_id):
             continue
         alert = _alert_record(row, now=current_time)
+        if durable_notifications_enabled():
+            if not alert_meets_notification_threshold(alert):
+                _release_sla_notification(alert_id)
+                continue
+            try:
+                with connect() as conn:
+                    queued = enqueue_notification_receipts(conn, alert, event="sla_breached")
+            except Exception:
+                _release_sla_notification(alert_id)
+                LOGGER.error("sla_notification_receipt_enqueue_failed_safely")
+                continue
+            # A zero count means the stable event receipt already exists.
+            attempted += queued
+            continue
+
         result = _send_alert_notification_safely(alert, event="sla_breached")
         if result is None or result.reason in {
             "debounced",
@@ -846,30 +865,31 @@ def notify_overdue_alert_transitions(*, now: str | None = None) -> int:
 def _prune_alerts(conn: sqlite3.Connection) -> None:
     total = int(conn.execute("SELECT COUNT(*) FROM operation_alerts").fetchone()[0])
     excess = max(0, total - MAX_OPERATION_ALERTS)
-    if excess == 0:
-        return
-    conn.execute(
-        """
-        DELETE FROM operation_alerts
-        WHERE id IN (
-            SELECT id FROM operation_alerts
-            WHERE status = 'resolved' ORDER BY id ASC LIMIT ?
-        )
-        """,
-        (excess,),
-    )
-    remaining = int(conn.execute("SELECT COUNT(*) FROM operation_alerts").fetchone()[0])
-    remaining_excess = max(0, remaining - MAX_OPERATION_ALERTS)
-    if remaining_excess:
+    if excess:
         conn.execute(
             """
             DELETE FROM operation_alerts
             WHERE id IN (
-                SELECT id FROM operation_alerts ORDER BY id ASC LIMIT ?
+                SELECT id FROM operation_alerts
+                WHERE status = 'resolved' ORDER BY id ASC LIMIT ?
             )
             """,
-            (remaining_excess,),
+            (excess,),
         )
+        remaining = int(conn.execute("SELECT COUNT(*) FROM operation_alerts").fetchone()[0])
+        remaining_excess = max(0, remaining - MAX_OPERATION_ALERTS)
+        if remaining_excess:
+            conn.execute(
+                """
+                DELETE FROM operation_alerts
+                WHERE id IN (
+                    SELECT id FROM operation_alerts ORDER BY id ASC LIMIT ?
+                )
+                """,
+                (remaining_excess,),
+            )
+    # Keep the SLA idempotency ledger bounded by the retained alert set.
+    prune_notification_event_dedup(conn)
 
 
 def create_alerts_for_changes(changes: NetworkChangeSummary) -> AlertChangeSummary:
