@@ -105,6 +105,22 @@ def locate_ipv6_transport(
                 first_fragment = False
                 findings.append("truncated_fragment_header")
                 return result(complete=False)
+        elif current == 51:
+            header_length = (packet[offset + 1] + 2) * 4
+            if header_length < 8 or offset + header_length > len(packet):
+                findings.append("invalid_authentication_header_length")
+                return result(complete=False)
+        else:
+            header_length = (packet[offset + 1] + 1) * 8
+            if header_length < 8 or offset + header_length > len(packet):
+                findings.append("invalid_extension_header_length")
+                return result(complete=False)
+
+        if extension_bytes + header_length > max_extension_bytes:
+            findings.append("extension_byte_limit_reached")
+            return result(complete=False)
+
+        if current == 44:
             fragment_field = int.from_bytes(
                 packet[offset + 2 : offset + 4],
                 "big",
@@ -112,31 +128,15 @@ def locate_ipv6_transport(
             fragment_offset = (fragment_field >> 3) & 0x1FFF
             fragmented = True
             first_fragment = fragment_offset == 0
-            current = following
-            offset += header_length
-            extension_bytes += header_length
             if not first_fragment:
+                current = following
+                offset += header_length
+                extension_bytes += header_length
                 return result(complete=True)
-        elif current == 51:
-            header_length = (packet[offset + 1] + 2) * 4
-            if header_length < 8 or offset + header_length > len(packet):
-                findings.append("invalid_authentication_header_length")
-                return result(complete=False)
-            current = following
-            offset += header_length
-            extension_bytes += header_length
-        else:
-            header_length = (packet[offset + 1] + 1) * 8
-            if header_length < 8 or offset + header_length > len(packet):
-                findings.append("invalid_extension_header_length")
-                return result(complete=False)
-            current = following
-            offset += header_length
-            extension_bytes += header_length
 
-        if extension_bytes > max_extension_bytes:
-            findings.append("extension_byte_limit_reached")
-            return result(complete=False)
+        current = following
+        offset += header_length
+        extension_bytes += header_length
 
     # ESP is encrypted/opaque; No Next Header explicitly terminates the chain.
     if current == 50:

@@ -105,6 +105,37 @@ def test_extension_chain_limits_prevent_pathological_walks():
     assert location.findings == ("extension_header_limit_reached",)
 
 
+def test_extension_byte_budget_is_enforced_before_consuming_header():
+    extension = bytes([6, 1]) + bytes(14)
+    packet = _ipv6_packet(60, extension + bytes(20))
+
+    limited = locate_ipv6_transport(
+        packet,
+        ipv6_offset=0,
+        next_header=60,
+        max_extension_bytes=15,
+    )
+
+    assert limited.protocol_number == 60
+    assert limited.transport_offset == 40
+    assert limited.extension_headers == ("destination_options",)
+    assert limited.complete is False
+    assert limited.findings == ("extension_byte_limit_reached",)
+
+    exact = locate_ipv6_transport(
+        packet,
+        ipv6_offset=0,
+        next_header=60,
+        max_extension_bytes=16,
+    )
+
+    assert exact.protocol_number == 6
+    assert exact.transport_offset == 56
+    assert exact.extension_headers == ("destination_options",)
+    assert exact.complete is True
+    assert exact.findings == ()
+
+
 def test_flags_hop_by_hop_when_it_is_not_first():
     routing = bytes([0, 0]) + bytes(6)
     hop_by_hop = bytes([6, 0]) + bytes(6)
