@@ -32,7 +32,9 @@ def test_api_key_visibility_toggle_exposes_accessible_state() -> None:
     html = (FRONTEND / "index.html").read_text(encoding="utf-8")
     javascript = (FRONTEND / "app-core.js").read_text(encoding="utf-8")
 
-    button = next(line for line in html.splitlines() if '<button id="toggle-key"' in line)
+    button = next(
+        line for line in html.splitlines() if '<button id="toggle-key"' in line
+    )
     assert 'aria-label="Toggle API key visibility"' in button
     assert 'aria-controls="api-key"' in button
     assert 'aria-pressed="false"' in button
