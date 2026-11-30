@@ -26,6 +26,8 @@ MAX_DELIVERY_ATTEMPTS = 8
 MAX_BATCH = 20
 CLAIM_STALE_SECONDS = 180
 
+_ALLOWED_RECEIPT_EVENTS = frozenset({"alert_created", "sla_breached"})
+
 
 def _now() -> datetime:
     return datetime.now(timezone.utc)
@@ -60,20 +62,24 @@ def create_notification_delivery_schema(conn: sqlite3.Connection) -> None:
     )
 
 
-def enqueue_notification_receipts(conn: sqlite3.Connection, alert: dict[str, Any]) -> int:
-    """Insert deidentified, deduplicated receipts in the same transaction as the case."""
+def enqueue_notification_receipts(
+    conn: sqlite3.Connection, alert: dict[str, Any], *, event: str = "alert_created"
+) -> int:
+    """Insert deidentified, deduplicated receipts for one supported alert event."""
+    if event not in _ALLOWED_RECEIPT_EVENTS:
+        raise ValueError("Unsupported notification receipt event.")
     if not alert_meets_notification_threshold(alert):
         return 0
     alert_id = int(alert.get("id", 0))
     if alert_id <= 0:
         return 0
-    payload = build_alert_notification_payload({**alert, "_notification_event": "alert_created"})
+    payload = build_alert_notification_payload({**alert, "_notification_event": event})
     now = _iso(_now())
     created = 0
     for channel in notification_channels():
         if not channel.enabled:
             continue
-        key = f"netwatch-alert:v1:{alert_id}:alert_created:{channel.kind}"
+        key = f"netwatch-alert:v1:{alert_id}:{event}:{channel.kind}"
         event_id = hashlib.sha256(key.encode("ascii")).hexdigest()
         body = json.dumps({**payload, "event_id": event_id}, sort_keys=True)
         cursor = conn.execute(
