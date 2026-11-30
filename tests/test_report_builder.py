@@ -1,7 +1,12 @@
 import pandas as pd
 import reportlab.platypus
 
-from report_builder import build_html_report, build_markdown_report, build_pdf_report, summarize_ports
+from report_builder import (
+    build_html_report,
+    build_markdown_report,
+    build_pdf_report,
+    summarize_ports,
+)
 
 
 def test_summarize_ports_counts_open_and_risk():
