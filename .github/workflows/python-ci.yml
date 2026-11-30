@@ -33,6 +33,7 @@ jobs:
 
       - name: Check formatting and imports
         run: |
+          black --diff .
           black --check .
           isort --check-only .
 
