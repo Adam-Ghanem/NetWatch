@@ -18,7 +18,10 @@ from config import (
     SCAN_POLICY_MIN_INTERVAL_MINUTES,
 )
 from enterprise_store import enqueue_outbox_event, enterprise_queue_status
-from notification_outbox import enqueue_notification_receipts
+from notification_outbox import (
+    enqueue_notification_receipts,
+    prune_notification_event_dedup,
+)
 from notifications import (
     NotificationResult,
     alert_meets_notification_threshold,
@@ -862,31 +865,31 @@ def notify_overdue_alert_transitions(*, now: str | None = None) -> int:
 def _prune_alerts(conn: sqlite3.Connection) -> None:
     total = int(conn.execute("SELECT COUNT(*) FROM operation_alerts").fetchone()[0])
     excess = max(0, total - MAX_OPERATION_ALERTS)
-    if excess == 0:
-        return
-    conn.execute(
-        """
-        DELETE FROM operation_alerts
-        WHERE id IN (
-            SELECT id FROM operation_alerts
-            WHERE status = 'resolved' ORDER BY id ASC LIMIT ?
-        )
-        """,
-        (excess,),
-    )
-    remaining = int(conn.execute("SELECT COUNT(*) FROM operation_alerts").fetchone()[0])
-    remaining_excess = max(0, remaining - MAX_OPERATION_ALERTS)
-    if remaining_excess:
+    if excess:
         conn.execute(
             """
             DELETE FROM operation_alerts
             WHERE id IN (
-                SELECT id FROM operation_alerts ORDER BY id ASC LIMIT ?
+                SELECT id FROM operation_alerts
+                WHERE status = 'resolved' ORDER BY id ASC LIMIT ?
             )
             """,
-            (remaining_excess,),
+            (excess,),
         )
-
+        remaining = int(conn.execute("SELECT COUNT(*) FROM operation_alerts").fetchone()[0])
+        remaining_excess = max(0, remaining - MAX_OPERATION_ALERTS)
+        if remaining_excess:
+            conn.execute(
+                """
+                DELETE FROM operation_alerts
+                WHERE id IN (
+                    SELECT id FROM operation_alerts ORDER BY id ASC LIMIT ?
+                )
+                """,
+                (remaining_excess,),
+            )
+    # Keep the SLA idempotency ledger bounded by the retained alert set.
+    prune_notification_event_dedup(conn)
 
 def create_alerts_for_changes(changes: NetworkChangeSummary) -> AlertChangeSummary:
     _, connect = _database_modules()

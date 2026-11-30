@@ -138,6 +138,43 @@ def test_sla_breach_is_durable_and_deduplicated_after_claim_reset(monkeypatch, t
     result = outbox.process_notification_receipts_once()
     assert result["delivered"] == 2
     assert set(delivered_events) == {"alert_created", "sla_breached"}
+
+    with inventory_store._connect() as conn:
+        receipt_rows = conn.execute(
+            "SELECT event_id, payload FROM notification_deliveries"
+        ).fetchall()
+    sla_event_id = next(
+        json.loads(row["payload"])["event_id"]
+        for row in receipt_rows
+        if json.loads(row["payload"])["event"] == "sla_breached"
+    )
+    with inventory_store._connect() as conn:
+        # Simulate the terminal-receipt retention cleanup after delivery.
+        conn.execute("DELETE FROM notification_deliveries WHERE event_id = ?", (sla_event_id,))
+        assert conn.execute(
+            "SELECT COUNT(*) FROM notification_event_dedup WHERE event_id = ?",
+            (sla_event_id,),
+        ).fetchone()[0] == 1
+
+    # A process restart after receipt retention must not recreate the SLA event.
+    operations_store._sla_notified_alert_ids.clear()
+    third = operations_store.notify_overdue_alert_transitions(now="2026-01-02T00:02:00+00:00")
+    assert third == 0
+    with inventory_store._connect() as conn:
+        assert conn.execute(
+            "SELECT COUNT(*) FROM notification_deliveries WHERE event_id = ?",
+            (sla_event_id,),
+        ).fetchone()[0] == 0
+        alert_id = conn.execute(
+            "SELECT alert_id FROM notification_event_dedup WHERE event_id = ?",
+            (sla_event_id,),
+        ).fetchone()[0]
+        conn.execute("DELETE FROM operation_alerts WHERE id = ?", (alert_id,))
+        operations_store._prune_alerts(conn)
+        assert conn.execute(
+            "SELECT COUNT(*) FROM notification_event_dedup WHERE event_id = ?",
+            (sla_event_id,),
+        ).fetchone()[0] == 0
     operations_store._sla_notified_alert_ids.clear()
 
 

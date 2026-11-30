@@ -40,9 +40,13 @@ Admin `GET /api/notifications/status` shows receipt status and counters, not
 webhook URLs, serialized payloads or secrets. When durable notifications are
 enabled, the outbox also records first SLA-breach events with stable
 alert/event/channel IDs, so a process restart cannot enqueue a duplicate event.
-SLA-breach receipts are inserted in their own SQLite transaction when the
-overdue transition is observed; delivery remains outside the transaction. The
-Admin status response reports `durable_sla_breach_enabled` separately from
+A payload-free idempotency marker is stored separately from the delivery receipt;
+terminal receipt retention can remove the payload without making an old overdue
+alert eligible for a second SLA notification. The marker is removed when its
+owning alert is pruned from the bounded alert table. SLA-breach receipts are
+inserted in their own SQLite transaction when the overdue transition is
+observed; delivery remains outside the transaction. The Admin status response
+reports `durable_sla_breach_enabled` separately from
 `durable_alert_created_enabled`.
 
 **Limitations:** this is **at-least-once**, not exactly-once delivery. If NetWatch
