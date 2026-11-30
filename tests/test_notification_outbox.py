@@ -190,9 +190,7 @@ def test_sla_breach_is_durable_and_deduplicated_after_claim_reset(monkeypatch, t
     operations_store._sla_notified_alert_ids.clear()
 
 
-def test_existing_outbox_database_migrates_sla_dedup_without_losing_receipts(
-    monkeypatch, tmp_path
-):
+def test_existing_outbox_database_migrates_sla_dedup_without_losing_receipts(monkeypatch, tmp_path):
     _db(monkeypatch, tmp_path)
     _enabled(monkeypatch)
 
