@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Reject malformed non-integer audit checkpoint identifiers instead of coercing SQLite REAL/text values; add fractional checkpoint regression coverage.
+- Reject malformed non-integer audit checkpoint identifiers instead of coercing SQLite REAL/text values; cover fractional and non-numeric text checkpoint regressions.
 
 - Streamed offline audit-chain verification directly from SQLite cursors to keep memory use bounded for large audit histories; added a regression that forbids fetching the full event result set.
 - Hardened offline backup verification for schema 7+ by requiring the audit-chain checkpoint schema and checking that its stored head matches the latest protected audit event; cryptographic HMAC verification remains an application/key-backed restore check.
