@@ -1411,11 +1411,14 @@ $('#connect-form').addEventListener('submit', async (event) => {
   }
 });
 
-$('#toggle-key').addEventListener('click', () => {
+const toggle = $('#toggle-key');
+toggle.addEventListener('click', () => {
   const input = $('#api-key');
   const visible = input.type === 'text';
-  input.type = visible ? 'password' : 'text';
-  $('#toggle-key').textContent = visible ? 'Show' : 'Hide';
+  const revealed = !visible;
+  input.type = revealed ? 'text' : 'password';
+  toggle.textContent = revealed ? 'Hide' : 'Show';
+  toggle.setAttribute('aria-pressed', String(revealed));
 });
 
 $('#disconnect').addEventListener('click', () => {
