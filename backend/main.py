@@ -2019,6 +2019,7 @@ def notifications_status(
     return {
         "channels": notification_channel_status(),
         "durable_alert_created_enabled": durable_notifications_enabled(),
+        "durable_sla_breach_enabled": durable_notifications_enabled(),
         "delivery": notification_delivery_status(),
     }
 
