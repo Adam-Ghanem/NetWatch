@@ -74,9 +74,13 @@ NETWATCH_AI_AUTO_ANALYSIS_ENABLED=true
 NETWATCH_AI_AUTO_INTERVAL_SECONDS=3600
 ```
 
-Intervals are clamped between one and 24 hours. The scheduler runs only in
-the supported single-instance/compatibility deployment modes; it never
-activates the unvalidated shared-service or multi-replica architecture.
+When the interval is unset, it defaults to 3600 seconds. Numeric values are
+clamped between one and 24 hours. An explicitly empty, negative, or
+non-decimal value disables automatic analysis instead of silently falling
+back to the hourly default; Docker Compose preserves explicit empty values.
+The scheduler runs only in the supported single-instance/compatibility
+deployment modes; it never activates the unvalidated shared-service or
+multi-replica architecture.
 The first cycle runs when the application starts, then at each interval.
 A durable SQLite claim prevents duplicate requests within the configured
 interval, including after restart. **Unchanged evidence previously analyzed
