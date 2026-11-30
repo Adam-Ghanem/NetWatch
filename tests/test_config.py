@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import config
 
 
@@ -25,3 +27,22 @@ def test_env_bool_accepts_known_values_and_fails_closed(monkeypatch):
 
     monkeypatch.setenv("NETWATCH_TEST_BOOL", "unexpected")
     assert config._env_bool("NETWATCH_TEST_BOOL", True) is False
+
+
+def test_deployment_guide_lists_provider_specific_ai_model_defaults():
+    root = Path(__file__).resolve().parents[1]
+    deployment = (root / "docs" / "deployment.md").read_text(encoding="utf-8")
+    ai_setup = (root / "docs" / "AI.md").read_text(encoding="utf-8")
+
+    deployment_row = next(
+        line for line in deployment.splitlines() if line.startswith("| `NETWATCH_AI_MODEL` |")
+    )
+    default_model_row = next(
+        line for line in ai_setup.splitlines() if line.startswith("| Default model |")
+    )
+    documented_models = [
+        cell.strip().strip("`") for cell in default_model_row.strip("|").split("|")[1:]
+    ]
+
+    assert len(documented_models) == 2
+    assert all(model in deployment_row for model in documented_models)
