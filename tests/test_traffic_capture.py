@@ -225,6 +225,8 @@ def test_capture_socket_is_closed_when_bind_permission_is_denied(monkeypatch):
 
     assert handle.closed is True
 
+
+
 def _ipv6_frame(
     payload: bytes,
     *,
@@ -333,6 +335,18 @@ def test_ipv6_extension_headers_cannot_be_completed_from_ethernet_padding():
     assert record is not None
     assert record["protocol"] == "IPv6"
     assert record["ipv6_transport_complete"] is False
+    assert record["source_port"] is None
+    assert record["destination_port"] is None
+    assert "_protocol_event" not in record
+
+def test_unfragmented_udp_length_cannot_exceed_declared_ip_payload():
+    frame = bytearray(_vlan_udp_frame())
+    frame[42:44] = (20).to_bytes(2, "big")
+
+    record = parse_ethernet_frame(bytes(frame), 1)
+
+    assert record is not None
+    assert record["protocol"] == "IPv4"
     assert record["source_port"] is None
     assert record["destination_port"] is None
     assert "_protocol_event" not in record
