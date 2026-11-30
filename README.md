@@ -26,7 +26,7 @@ NetWatch is a self-hosted network visibility platform for authorized networks.
 - Device / OS intelligence
 - Change detection
 - Service review
-- Bounded DNS/NTP service checks for explicitly authorized local targets, limited to two unique profiles and one datagram per profile; only bounded response metadata is retained.
+- Bounded DNS/NTP service checks for explicitly authorized local targets; at most two unique profiles are accepted, each probe sends one datagram, and only bounded response metadata is retained.
 - [TLS Investigator](frontend/tls-investigator.html) for retained certificate/TLS change evidence, with authenticated CSV/JSON/NDJSON export
 - Evidence & history
 - Optional AI investigation with your own API key
