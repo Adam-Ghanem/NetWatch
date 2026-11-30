@@ -316,7 +316,7 @@ def test_service_selection_bounds_unbounded_iterables_before_socket_creation():
         socket_created = True
         raise AssertionError("socket should not be created")
 
-    with pytest.raises(ValueError, match="At most two UDP service profiles"):
+    with pytest.raises(ValueError, match="must be unique"):
         udp_service_scanner.scan_udp_services(
             "192.168.1.10",
             services=unbounded_services(),
