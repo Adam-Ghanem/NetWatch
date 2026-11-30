@@ -109,12 +109,12 @@ def test_valid_auto_interval_preserves_opt_in_in_fresh_process(raw, expected):
     env = os.environ.copy()
     env["NETWATCH_AI_AUTO_ANALYSIS_ENABLED"] = "true"
     env["NETWATCH_AI_AUTO_INTERVAL_SECONDS"] = raw
+    command = (
+        "import config; print("
+        "config.AI_AUTO_INTERVAL_SECONDS, config.AI_AUTO_ANALYSIS_ENABLED)"
+    )
     completed = subprocess.run(
-        [
-            sys.executable,
-            "-c",
-            "import config; print(config.AI_AUTO_INTERVAL_SECONDS, config.AI_AUTO_ANALYSIS_ENABLED)",
-        ],
+        [sys.executable, "-c", command],
         cwd=Path(__file__).resolve().parents[1],
         env=env,
         capture_output=True,
