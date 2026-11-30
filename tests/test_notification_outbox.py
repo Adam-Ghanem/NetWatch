@@ -243,6 +243,7 @@ def test_admin_status_has_no_raw_payloads_and_viewer_is_denied(monkeypatch, tmp_
     assert viewer.status_code == 403
     assert admin.status_code == 200
     assert admin.json()["durable_alert_created_enabled"] is True
+    assert admin.json()["durable_sla_breach_enabled"] is True
     assert admin.json()["delivery"]["counts"]["pending"] == 1
     assert "private-token" not in admin.text
     assert "10.0.0.5" not in admin.text
