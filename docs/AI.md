@@ -52,6 +52,14 @@ closed. Existing OpenAI installations continue to use OpenAI by default.
 - No provider has network scan, shell or remediation tools.
 - The app enforces rate/concurrency/time limits, daily AI budgets and
   provider/model-specific caching. Configure spend/rate caps at the provider.
+- Unset provider limits keep their existing defaults. Explicitly empty,
+  non-decimal, negative, or non-ASCII timeout/token/concurrency/rate settings
+  use conservative bounds instead: 5-second timeout, 256 output tokens, one
+  concurrent request, one request per rate window, and a 24-hour rate window.
+  Valid numeric values keep the existing 5–60 second, 256–4,000 token,
+  1–8 concurrent, 1–100 request, and 60–86,400 second bounds. Docker Compose
+  preserves explicit empty values so they reach this validation. The separate
+  daily request budget is unchanged by this setting-level hardening.
 - OpenAI Responses uses `store=false`; Claude Messages uses structured output.
   Check the chosen provider's privacy and retention terms separately before
   enabling external AI on company networks.
@@ -74,9 +82,13 @@ NETWATCH_AI_AUTO_ANALYSIS_ENABLED=true
 NETWATCH_AI_AUTO_INTERVAL_SECONDS=3600
 ```
 
-Intervals are clamped between one and 24 hours. The scheduler runs only in
-the supported single-instance/compatibility deployment modes; it never
-activates the unvalidated shared-service or multi-replica architecture.
+When the interval is unset, it defaults to 3600 seconds. Numeric values are
+clamped between one and 24 hours. An explicitly empty, negative, or
+non-decimal value disables automatic analysis instead of silently falling
+back to the hourly default; Docker Compose preserves explicit empty values.
+The scheduler runs only in the supported single-instance/compatibility
+deployment modes; it never activates the unvalidated shared-service or
+multi-replica architecture.
 The first cycle runs when the application starts, then at each interval.
 A durable SQLite claim prevents duplicate requests within the configured
 interval, including after restart. **Unchanged evidence previously analyzed

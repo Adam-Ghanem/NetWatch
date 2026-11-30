@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fail closed on malformed explicit automatic-analysis intervals instead of silently reverting to hourly provider requests; preserve explicit empty values through Docker Compose.
+- Apply conservative bounds to malformed explicit AI timeout, output-token, concurrency, and rate-limit settings; preserve explicit empty values through Docker Compose.
+
 - Upgraded `cryptography` to 50.0.0 to resolve the dependency vulnerability identified by the security audit.
 - Added a protected per-asset evidence timeline API and Inventory dashboard panel combining discovery changes, direct checks, and network observations with IPv4 validation and bounded limits.
 - Added storage and API regression coverage for timeline scoping, bounded results, authentication, and invalid targets.

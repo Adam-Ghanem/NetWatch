@@ -46,6 +46,48 @@ def _env_int(
     return min(value, maximum) if maximum is not None else value
 
 
+def _env_bounded_int_fail_safe(
+    name: str,
+    default: int,
+    *,
+    minimum: int,
+    maximum: int,
+    invalid_value: int,
+) -> int:
+    """Parse bounded ASCII decimal input; malformed explicit values use a safe bound."""
+    raw = os.getenv(name)
+    if raw is None:
+        return default
+    candidate = raw.strip()
+    if not candidate or not candidate.isascii() or not candidate.isdecimal():
+        return invalid_value
+    normalized = candidate.lstrip("0") or "0"
+    maximum_text = str(maximum)
+    if len(normalized) > len(maximum_text):
+        return maximum
+    if len(normalized) == len(maximum_text) and normalized > maximum_text:
+        return maximum
+    value = int(normalized)
+    return max(minimum, min(value, maximum))
+
+
+def _env_interval_seconds_fail_closed(
+    name: str,
+    default: int,
+    *,
+    minimum: int,
+    maximum: int,
+) -> int:
+    """Parse a bounded interval; malformed explicit values disable its consumer."""
+    return _env_bounded_int_fail_safe(
+        name,
+        default,
+        minimum=minimum,
+        maximum=maximum,
+        invalid_value=0,
+    )
+
+
 def _env_csv(name: str, defaults: tuple[str, ...]) -> tuple[str, ...]:
     values = tuple(
         value.strip()
@@ -96,22 +138,34 @@ RETENTION_MAX_DELETE_ROWS = _env_int(
 SCHEDULER_ENABLED = _env_bool("NETWATCH_SCHEDULER_ENABLED", False)
 SCHEDULER_POLL_SECONDS = _env_int("NETWATCH_SCHEDULER_POLL_SECONDS", 30, minimum=5, maximum=300)
 AI_ENABLED = _env_bool("NETWATCH_AI_ENABLED", True)
-AI_AUTO_ANALYSIS_ENABLED = _env_bool("NETWATCH_AI_AUTO_ANALYSIS_ENABLED", False)
-AI_AUTO_INTERVAL_SECONDS = _env_int(
+AI_AUTO_INTERVAL_SECONDS = _env_interval_seconds_fail_closed(
     "NETWATCH_AI_AUTO_INTERVAL_SECONDS", 3600, minimum=3600, maximum=86400
+)
+AI_AUTO_ANALYSIS_ENABLED = (
+    _env_bool("NETWATCH_AI_AUTO_ANALYSIS_ENABLED", False) and AI_AUTO_INTERVAL_SECONDS > 0
 )
 AI_PROVIDER = os.getenv("NETWATCH_AI_PROVIDER", "openai").strip().lower()
 AI_MODEL = os.getenv("NETWATCH_AI_MODEL", "").strip() or (
     "claude-sonnet-5-5" if AI_PROVIDER == "anthropic" else "gpt-5-mini"
 )
-AI_TIMEOUT_SECONDS = _env_int("NETWATCH_AI_TIMEOUT_SECONDS", 25, minimum=5, maximum=60)
-AI_MAX_OUTPUT_TOKENS = _env_int("NETWATCH_AI_MAX_OUTPUT_TOKENS", 1_200, minimum=256, maximum=4_000)
-AI_MAX_CONCURRENT_REQUESTS = _env_int(
-    "NETWATCH_AI_MAX_CONCURRENT_REQUESTS", 2, minimum=1, maximum=8
+AI_TIMEOUT_SECONDS = _env_bounded_int_fail_safe(
+    "NETWATCH_AI_TIMEOUT_SECONDS", 25, minimum=5, maximum=60, invalid_value=5
 )
-AI_RATE_LIMIT_REQUESTS = _env_int("NETWATCH_AI_RATE_LIMIT_REQUESTS", 5, minimum=1, maximum=100)
-AI_RATE_LIMIT_WINDOW_SECONDS = _env_int(
-    "NETWATCH_AI_RATE_LIMIT_WINDOW_SECONDS", 600, minimum=60, maximum=86_400
+AI_MAX_OUTPUT_TOKENS = _env_bounded_int_fail_safe(
+    "NETWATCH_AI_MAX_OUTPUT_TOKENS", 1_200, minimum=256, maximum=4_000, invalid_value=256
+)
+AI_MAX_CONCURRENT_REQUESTS = _env_bounded_int_fail_safe(
+    "NETWATCH_AI_MAX_CONCURRENT_REQUESTS", 2, minimum=1, maximum=8, invalid_value=1
+)
+AI_RATE_LIMIT_REQUESTS = _env_bounded_int_fail_safe(
+    "NETWATCH_AI_RATE_LIMIT_REQUESTS", 5, minimum=1, maximum=100, invalid_value=1
+)
+AI_RATE_LIMIT_WINDOW_SECONDS = _env_bounded_int_fail_safe(
+    "NETWATCH_AI_RATE_LIMIT_WINDOW_SECONDS",
+    600,
+    minimum=60,
+    maximum=86_400,
+    invalid_value=86_400,
 )
 AI_DAILY_REQUEST_LIMIT = _env_int("NETWATCH_AI_DAILY_REQUEST_LIMIT", 50, minimum=1, maximum=10_000)
 AI_CACHE_TTL_SECONDS = _env_int("NETWATCH_AI_CACHE_TTL_SECONDS", 900, minimum=60, maximum=86_400)
