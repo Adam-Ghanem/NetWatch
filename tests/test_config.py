@@ -97,10 +97,7 @@ def test_env_interval_seconds_bounds_very_long_decimal_values(monkeypatch):
     ) == 3600
 
 
-@pytest.mark.parametrize(
-    "raw",
-    ["", "invalid", "-1", "1.5", "１２"],
-)
+@pytest.mark.parametrize("raw", ["", "invalid", "-1", "1.5", "１２"])
 def test_invalid_auto_interval_disables_opt_in_in_fresh_process(raw):
     assert _fresh_auto_config(raw) == "0 False"
 
