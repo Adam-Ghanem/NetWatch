@@ -50,11 +50,11 @@ def test_api_key_visibility_toggle_exposes_accessible_state() -> None:
 def test_form_status_regions_are_announced_to_assistive_technology() -> None:
     html = (FRONTEND / "index.html").read_text(encoding="utf-8")
     regions = re.findall(
-        r'<p\\b[^>]*class="[^"]*\\bform-status\\b[^"]*"[^>]*>', html
+        r'<p\b[^>]*class="[^"]*\bform-status\b[^"]*"[^>]*>', html
     )
 
     assert regions
     for region in regions:
-        assert re.search(r'\\brole="status"', region)
-        assert re.search(r'\\baria-live="polite"', region)
-        assert re.search(r'\\baria-atomic="true"', region)
+        assert re.search(r'\brole="status"', region)
+        assert re.search(r'\baria-live="polite"', region)
+        assert re.search(r'\baria-atomic="true"', region)
