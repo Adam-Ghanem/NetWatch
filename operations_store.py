@@ -891,6 +891,7 @@ def _prune_alerts(conn: sqlite3.Connection) -> None:
     # Keep the SLA idempotency ledger bounded by the retained alert set.
     prune_notification_event_dedup(conn)
 
+
 def create_alerts_for_changes(changes: NetworkChangeSummary) -> AlertChangeSummary:
     _, connect = _database_modules()
     created = 0
