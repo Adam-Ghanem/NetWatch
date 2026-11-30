@@ -33,6 +33,7 @@ jobs:
 
       - name: Check formatting and imports
         run: |
+          black --diff tests/test_traffic_capture.py || true
           black --check .
           isort --check-only .
 
