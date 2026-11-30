@@ -55,7 +55,10 @@ def test_receipt_events_are_allowlisted_idempotent_and_deidentified(monkeypatch,
     _db(monkeypatch, tmp_path)
     _enabled(monkeypatch)
     with inventory_store._connect() as conn:
-        assert outbox.enqueue_notification_receipts(conn, _alert(), event="sla_breached") == 1
+        sla_receipts_created = outbox.enqueue_notification_receipts(
+            conn, _alert(), event="sla_breached"
+        )
+        assert sla_receipts_created == 1
         assert outbox.enqueue_notification_receipts(conn, _alert(), event="sla_breached") == 0
         assert outbox.enqueue_notification_receipts(conn, _alert()) == 1
         with pytest.raises(ValueError, match="Unsupported notification receipt event"):
