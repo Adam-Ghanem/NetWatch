@@ -200,16 +200,29 @@ def _transport_metadata(
     *,
     offset: int,
     protocol_number: int,
+    declared_end: int,
+    fragmented: bool = False,
 ) -> tuple[str, int | None, int | None, str]:
-    if protocol_number == 6 and len(frame) >= offset + 14:
+    if protocol_number == 6:
+        if len(frame) < offset + 20:
+            return "", None, None, "-"
+        header_length = (frame[offset + 12] >> 4) * 4
+        if header_length < 20 or len(frame) < offset + header_length:
+            return "", None, None, "-"
         source_port, destination_port = struct.unpack("!HH", frame[offset : offset + 4])
         return "TCP", source_port, destination_port, _tcp_flags(frame[offset + 13])
-    if protocol_number == 17 and len(frame) >= offset + 4:
-        source_port, destination_port = struct.unpack("!HH", frame[offset : offset + 4])
+    if protocol_number == 17:
+        if len(frame) < offset + 8:
+            return "", None, None, "-"
+        source_port, destination_port, udp_length = struct.unpack(
+            "!HHH", frame[offset : offset + 6]
+        )
+        if udp_length < 8 or (not fragmented and offset + udp_length > declared_end):
+            return "", None, None, "-"
         return "UDP", source_port, destination_port, "-"
-    if protocol_number == 1:
+    if protocol_number == 1 and len(frame) >= offset + 4:
         return "ICMP", None, None, "-"
-    if protocol_number == 58:
+    if protocol_number == 58 and len(frame) >= offset + 4:
         return "ICMPv6", None, None, "-"
     return "", None, None, "-"
 
@@ -239,6 +252,9 @@ def parse_ethernet_frame(
     tcp_flags = "-"
     protocol = "Ethernet"
     transport_offset: int | None = None
+    protocol_frame = frame
+    ipv4_fragmented = False
+    ipv4_first_fragment = False
     ipv6_extension_headers: tuple[str, ...] = ()
     ipv6_fragmented = False
     ipv6_first_fragment = True
@@ -257,24 +273,48 @@ def parse_ethernet_frame(
         header_length = (version_and_ihl & 0x0F) * 4
         if version != 4 or header_length < 20 or len(frame) < offset + header_length:
             return None
+        total_length = struct.unpack("!H", frame[offset + 2 : offset + 4])[0]
+        if total_length < header_length:
+            return None
+        packet_end = offset + total_length
+        protocol_frame = frame[: min(len(frame), packet_end)]
+        fragment_field = struct.unpack("!H", frame[offset + 6 : offset + 8])[0]
+        fragment_offset = fragment_field & 0x1FFF
+        ipv4_fragmented = bool(fragment_field & 0x2000) or fragment_offset != 0
+        ipv4_first_fragment = fragment_offset == 0
         source_ip = socket.inet_ntop(socket.AF_INET, frame[offset + 12 : offset + 16])
         destination_ip = socket.inet_ntop(socket.AF_INET, frame[offset + 16 : offset + 20])
         protocol_number = frame[offset + 9]
-        transport_offset = offset + header_length
-        protocol, source_port, destination_port, tcp_flags = _transport_metadata(
-            frame,
-            offset=transport_offset,
-            protocol_number=protocol_number,
-        )
-        protocol = protocol or "IPv4"
+        if ipv4_first_fragment:
+            transport_offset = offset + header_length
+            protocol, source_port, destination_port, tcp_flags = _transport_metadata(
+                protocol_frame,
+                offset=transport_offset,
+                protocol_number=protocol_number,
+                declared_end=packet_end,
+                fragmented=ipv4_fragmented,
+            )
+            protocol = protocol or "IPv4"
+            if protocol == "UDP":
+                udp_length = struct.unpack(
+                    "!H", protocol_frame[transport_offset + 4 : transport_offset + 6]
+                )[0]
+                protocol_frame = protocol_frame[
+                    : min(len(protocol_frame), transport_offset + udp_length)
+                ]
+        else:
+            protocol = "IPv4"
     elif ether_type == 0x86DD and len(frame) >= offset + 40:
         if frame[offset] >> 4 != 6:
             return None
+        payload_length = struct.unpack("!H", frame[offset + 4 : offset + 6])[0]
+        packet_end = offset + 40 + payload_length
+        protocol_frame = frame[: min(len(frame), packet_end)]
         source_ip = socket.inet_ntop(socket.AF_INET6, frame[offset + 8 : offset + 24])
         destination_ip = socket.inet_ntop(socket.AF_INET6, frame[offset + 24 : offset + 40])
         protocol = "IPv6"
         location = locate_ipv6_transport(
-            frame,
+            protocol_frame,
             ipv6_offset=offset,
             next_header=frame[offset + 6],
         )
@@ -285,11 +325,20 @@ def parse_ethernet_frame(
         if location.complete and (not location.fragmented or location.first_fragment):
             transport_offset = location.transport_offset
             transport_protocol, source_port, destination_port, tcp_flags = _transport_metadata(
-                frame,
+                protocol_frame,
                 offset=transport_offset,
                 protocol_number=location.protocol_number,
+                declared_end=packet_end,
+                fragmented=location.fragmented,
             )
             protocol = transport_protocol or protocol
+            if protocol == "UDP":
+                udp_length = struct.unpack(
+                    "!H", protocol_frame[transport_offset + 4 : transport_offset + 6]
+                )[0]
+                protocol_frame = protocol_frame[
+                    : min(len(protocol_frame), transport_offset + udp_length)
+                ]
 
     timestamp = captured_at or datetime.now(timezone.utc)
     captured_at_value = timestamp.astimezone(timezone.utc).isoformat(timespec="milliseconds")
@@ -315,6 +364,8 @@ def parse_ethernet_frame(
         "destination_port": destination_port,
         "tcp_flags": tcp_flags,
         "vlan_id": vlan_id,
+        "ipv4_fragmented": ipv4_fragmented,
+        "ipv4_first_fragment": ipv4_first_fragment,
         "ipv6_extension_headers": list(ipv6_extension_headers),
         "ipv6_fragmented": ipv6_fragmented,
         "ipv6_first_fragment": ipv6_first_fragment,
@@ -323,7 +374,7 @@ def parse_ethernet_frame(
         "summary": summary[:300],
     }
     protocol_event = extract_protocol_event(
-        frame,
+        protocol_frame,
         transport_offset=transport_offset,
         protocol=protocol,
         source_port=source_port,
