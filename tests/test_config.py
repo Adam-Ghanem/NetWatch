@@ -42,8 +42,7 @@ def _fresh_auto_config(interval=None):
     else:
         env["NETWATCH_AI_AUTO_INTERVAL_SECONDS"] = interval
     command = (
-        "import config; print("
-        "config.AI_AUTO_INTERVAL_SECONDS, config.AI_AUTO_ANALYSIS_ENABLED)"
+        "import config; print(" "config.AI_AUTO_INTERVAL_SECONDS, config.AI_AUTO_ANALYSIS_ENABLED)"
     )
     completed = subprocess.run(
         [sys.executable, "-c", command],
@@ -79,22 +78,18 @@ def test_env_interval_seconds_fails_closed_on_non_decimal_values(monkeypatch, ra
     name = "NETWATCH_TEST_INTERVAL"
     monkeypatch.setenv(name, raw)
 
-    assert config._env_interval_seconds_fail_closed(
-        name, 3600, minimum=3600, maximum=86400
-    ) == 0
+    assert config._env_interval_seconds_fail_closed(name, 3600, minimum=3600, maximum=86400) == 0
 
 
 def test_env_interval_seconds_bounds_very_long_decimal_values(monkeypatch):
     name = "NETWATCH_TEST_INTERVAL"
     monkeypatch.setenv(name, "9" * 5000)
-    assert config._env_interval_seconds_fail_closed(
-        name, 3600, minimum=3600, maximum=86400
-    ) == 86400
+    assert (
+        config._env_interval_seconds_fail_closed(name, 3600, minimum=3600, maximum=86400) == 86400
+    )
 
     monkeypatch.setenv(name, "0" * 5000 + "3600")
-    assert config._env_interval_seconds_fail_closed(
-        name, 3600, minimum=3600, maximum=86400
-    ) == 3600
+    assert config._env_interval_seconds_fail_closed(name, 3600, minimum=3600, maximum=86400) == 3600
 
 
 @pytest.mark.parametrize("raw", ["", "invalid", "-1", "1.5", "１２"])
@@ -124,6 +119,5 @@ def test_compose_preserves_explicit_empty_auto_interval():
     compose = compose_path.read_text(encoding="utf-8")
 
     assert (
-        'NETWATCH_AI_AUTO_INTERVAL_SECONDS: "${NETWATCH_AI_AUTO_INTERVAL_SECONDS-3600}"'
-        in compose
+        'NETWATCH_AI_AUTO_INTERVAL_SECONDS: "${NETWATCH_AI_AUTO_INTERVAL_SECONDS-3600}"' in compose
     )
