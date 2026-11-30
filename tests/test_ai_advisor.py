@@ -365,7 +365,6 @@ def test_structured_provider_strings_are_individually_bounded():
         parse_openai_response({"output_text": json.dumps(payload)})
 
 
-
 def test_bounded_int_handles_non_finite_numeric_evidence():
     assert ai_advisor._bounded_int(float("inf"), maximum=100) == 100
     assert ai_advisor._bounded_int(float("-inf"), maximum=100) == 0
