@@ -1,5 +1,6 @@
 """Frontend refresh guards: accessibility and asset integration stay dependency-free."""
 
+import re
 from pathlib import Path
 
 FRONTEND = Path("frontend")
@@ -44,3 +45,16 @@ def test_api_key_visibility_toggle_exposes_accessible_state() -> None:
     assert "toggle.setAttribute('aria-pressed', String(revealed));" in handler
     assert "sessionStorage" not in handler
     assert "localStorage" not in handler
+
+
+def test_form_status_regions_are_announced_to_assistive_technology() -> None:
+    html = (FRONTEND / "index.html").read_text(encoding="utf-8")
+    regions = re.findall(
+        r'<p\\b[^>]*class="[^"]*\\bform-status\\b[^"]*"[^>]*>', html
+    )
+
+    assert regions
+    for region in regions:
+        assert re.search(r'\\brole="status"', region)
+        assert re.search(r'\\baria-live="polite"', region)
+        assert re.search(r'\\baria-atomic="true"', region)

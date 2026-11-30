@@ -48,7 +48,7 @@
         <button id="toggle-key" class="button ghost compact" type="button" aria-label="Toggle API key visibility" aria-controls="api-key" aria-pressed="false">Show</button>
       </div>
       <button class="button primary full" type="submit">Connect securely</button>
-      <p id="connect-status" class="form-status"></p>
+      <p id="connect-status" class="form-status" role="status" aria-live="polite" aria-atomic="true"></p>
       <div class="connect-help">
         <strong>Enterprise deployment?</strong>
         <span>Authenticate through the approved company identity gateway. Administrators can configure OIDC group mapping without exposing provider keys to users.</span>
@@ -212,7 +212,7 @@
             <input id="network-cidr" value="192.168.1.0/24" required />
             <label class="check-row"><input id="network-authorized" type="checkbox" required /><span>I confirm I own or have explicit permission to assess this network.</span></label>
             <button class="button primary" type="submit">Start network scan</button>
-            <p id="network-status" class="form-status"></p>
+            <p id="network-status" class="form-status" role="status" aria-live="polite" aria-atomic="true"></p>
           </form>
           <article class="panel result-panel">
             <div class="panel-head"><div><p class="eyebrow">Discovery results</p><h3 id="network-result-title">No scan yet</h3></div><span id="network-count" class="count-badge">0 hosts</span></div>
@@ -231,7 +231,7 @@
             <input id="host-ip" value="192.168.1.1" required />
             <label class="check-row"><input id="host-authorized" type="checkbox" required /><span>I confirm I am authorized to check this device.</span></label>
             <button class="button primary" type="submit">Check host</button>
-            <p id="host-status" class="form-status"></p>
+            <p id="host-status" class="form-status" role="status" aria-live="polite" aria-atomic="true"></p>
           </form>
           <article class="panel result-panel">
             <div class="panel-head"><div><p class="eyebrow">Host profile</p><h3 id="host-result-title">No result yet</h3></div></div>
@@ -250,7 +250,7 @@
             <input id="ports-ip" value="192.168.1.1" required />
             <label class="check-row"><input id="ports-authorized" type="checkbox" required /><span>I confirm I am authorized to audit this device.</span></label>
             <button class="button primary" type="submit">Start port audit</button>
-            <p id="ports-status" class="form-status"></p>
+            <p id="ports-status" class="form-status" role="status" aria-live="polite" aria-atomic="true"></p>
           </form>
           <article class="panel result-panel">
             <div class="panel-head"><div><p class="eyebrow">Audit results</p><h3 id="ports-result-title">No audit yet</h3></div><span id="ports-risk" class="risk-badge neutral">Unknown</span></div>
@@ -277,7 +277,7 @@
             <input id="traffic-ip" maxlength="45" placeholder="192.168.1.20" />
             <label class="check-row"><input id="traffic-authorized" type="checkbox" required /><span>I confirm I am authorized to observe traffic on this sensor interface.</span></label>
             <div class="button-row"><button class="button primary" type="submit" data-capture-control>Start capture</button><button id="traffic-interface-refresh" class="button ghost" type="button">Refresh interfaces</button></div>
-            <p id="traffic-status" class="form-status">Select an approved sensor interface. Payload content is never returned or saved.</p>
+            <p id="traffic-status" class="form-status" role="status" aria-live="polite" aria-atomic="true">Select an approved sensor interface. Payload content is never returned or saved.</p>
           </form>
           <article class="panel result-panel">
             <div class="panel-head"><div><p class="eyebrow">Capture summary</p><h3 id="traffic-result-title">No capture yet</h3></div><span id="traffic-retention" class="risk-badge low">No payload retention</span></div>
@@ -329,7 +329,7 @@
             <div><label for="asset-location">Location</label><input id="asset-location" maxlength="120" placeholder="Office, floor, site, rack…" /></div>
             <div><label for="asset-criticality">Criticality</label><select id="asset-criticality"><option>Low</option><option selected>Medium</option><option>High</option><option>Critical</option></select></div>
             <div class="field-span-2"><label for="asset-notes">Notes</label><textarea id="asset-notes" maxlength="1000" rows="4" placeholder="Operational context only; avoid secrets and credentials."></textarea></div>
-            <div class="field-span-2 form-actions"><button id="context-save" class="button primary" type="submit">Save asset context</button><p id="context-status" class="form-status">Admin access is required to edit asset context.</p></div>
+            <div class="field-span-2 form-actions"><button id="context-save" class="button primary" type="submit">Save asset context</button><p id="context-status" class="form-status" role="status" aria-live="polite" aria-atomic="true">Admin access is required to edit asset context.</p></div>
           </form>
         </article>
         <article class="panel">
@@ -388,7 +388,7 @@
             <label class="check-row"><input id="policy-enabled" type="checkbox" /><span>Enable this policy after it is saved.</span></label>
             <label class="check-row"><input id="policy-authorized" type="checkbox" required /><span>I confirm durable authorization for this private range and schedule.</span></label>
             <button class="button primary" type="submit">Save approved policy</button>
-            <p id="policy-status" class="form-status">Admin access is required to create and change policies.</p>
+            <p id="policy-status" class="form-status" role="status" aria-live="polite" aria-atomic="true">Admin access is required to create and change policies.</p>
           </form>
 
           <article class="panel result-panel">
@@ -417,7 +417,7 @@
             <textarea id="maintenance-reason" maxlength="500" placeholder="CHG-1042 · Planned network maintenance"></textarea>
             <label class="check-row"><input id="maintenance-enabled" type="checkbox" checked /><span>Enable this window after it is saved.</span></label>
             <button class="button primary" type="submit">Save maintenance window</button>
-            <p id="maintenance-status" class="form-status">Admin access is required to manage maintenance windows.</p>
+            <p id="maintenance-status" class="form-status" role="status" aria-live="polite" aria-atomic="true">Admin access is required to manage maintenance windows.</p>
           </form>
 
           <article class="panel result-panel">
@@ -447,7 +447,7 @@
               <button id="alert-acknowledge" class="button ghost" type="button">Save & acknowledge</button>
               <button id="alert-resolve" class="button primary" type="button">Resolve with evidence</button>
               <button id="alert-reopen" class="button ghost" type="button">Reopen</button>
-              <p id="triage-status" class="form-status">Select an alert case to manage it.</p>
+              <p id="triage-status" class="form-status" role="status" aria-live="polite" aria-atomic="true">Select an alert case to manage it.</p>
             </div>
           </form>
           <div id="alert-results" class="table-wrap"></div>
@@ -470,7 +470,7 @@
             <p class="eyebrow">Data lifecycle governance</p>
             <h3>Retention status</h3>
             <p class="muted">Preview eligible operational-history cleanup before an Admin confirms it. Audit-chain evidence is never removed by this control.</p>
-            <p id="retention-status" class="form-status">Admin access is required to inspect retention.</p>
+            <p id="retention-status" class="form-status" role="status" aria-live="polite" aria-atomic="true">Admin access is required to inspect retention.</p>
           </div>
           <div class="button-row">
             <button id="retention-refresh" class="button ghost" type="button">Preview retention</button>
@@ -525,7 +525,7 @@
               <button id="intelligence-generate" class="button primary" type="button">Generate secure brief</button>
               <button id="intelligence-refresh" class="button ghost" type="button">Admin refresh</button>
             </div>
-            <p id="intelligence-status" class="form-status">Human validation is required before acting on any recommendation.</p>
+            <p id="intelligence-status" class="form-status" role="status" aria-live="polite" aria-atomic="true">Human validation is required before acting on any recommendation.</p>
           </div>
         </article>
       </section>
