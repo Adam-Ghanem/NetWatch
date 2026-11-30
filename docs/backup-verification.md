@@ -12,7 +12,9 @@ can download a consistent snapshot. The verifier below works **offline** and
   audit_log, operation_alerts, and service_findings
 - For schema 7 and later, validate every protected audit-event hash and
   previous-hash link in order, require legacy blank-hash rows to precede the
-  protected segment, and require the keyed checkpoint to match the final event
+  protected segment, and require the keyed checkpoint to match the final event.
+  Checkpoint identifiers must be stored as SQLite integers; fractional or text
+  values are rejected rather than coerced.
 - Stream audit-event rows through the SQLite cursor instead of materializing the
   full audit history in memory; only the bounded checkpoint query is buffered
 - SQLite foreign-key consistency (PRAGMA foreign_key_check)
