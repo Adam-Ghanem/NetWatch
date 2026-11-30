@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import io
 import json
+import queue
 import threading
 import urllib.error
 import urllib.request
@@ -351,6 +352,40 @@ def test_notification_status_never_returns_configured_urls(monkeypatch, tmp_path
     assert response.json()["channels"][0] == {"kind": "webhook", "enabled": True}
     assert "hooks.example.test" not in response.text
     assert "super-secret-path" not in response.text
+    queue_status = response.json()["in_memory_queue"]
+    assert set(queue_status) == {
+        "queued_approx",
+        "capacity",
+        "dropped_total",
+        "workers_alive",
+        "worker_limit",
+    }
+    assert queue_status["capacity"] == 512
+
+
+def test_notification_queue_status_counts_drops_without_exposing_alerts(monkeypatch):
+    _configure_webhook(monkeypatch)
+    monkeypatch.setattr(notifications, "_notification_queue_dropped_total", 0)
+    test_queue: queue.Queue[dict] = queue.Queue(maxsize=1)
+    test_queue.put({"target": "sensitive.internal"})
+    monkeypatch.setattr(notifications, "_notification_queue", test_queue)
+    monkeypatch.setattr(notifications, "_notification_workers", {})
+    monkeypatch.setattr(notifications, "_ensure_notification_workers", lambda: True)
+
+    assert notifications.enqueue_alert_notification(_alert()) is False
+
+    monkeypatch.setattr(notifications, "_ensure_notification_workers", lambda: False)
+    assert notifications.enqueue_alert_notification(_alert()) is False
+
+    status = notifications.notification_queue_status()
+    assert status == {
+        "queued_approx": 1,
+        "capacity": 1,
+        "dropped_total": 2,
+        "workers_alive": 0,
+        "worker_limit": 2,
+    }
+    assert "sensitive.internal" not in json.dumps(status)
 
 
 def test_notification_worker_startup_retries_only_missing_worker(monkeypatch):

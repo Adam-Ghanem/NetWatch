@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Expose Admin-only, payload-free in-memory notification queue depth, capacity, live worker count, and process-local enqueue-drop telemetry so bounded delivery saturation is visible without exposing alert data.
+
 - Upgraded `cryptography` to 50.0.0 to resolve the dependency vulnerability identified by the security audit.
 - Added a protected per-asset evidence timeline API and Inventory dashboard panel combining discovery changes, direct checks, and network observations with IPv4 validation and bounded limits.
 - Added storage and API regression coverage for timeline scoping, bounded results, authentication, and invalid targets.

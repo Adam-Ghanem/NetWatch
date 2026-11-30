@@ -37,7 +37,13 @@ per cycle, applies bounded retries, and marks exhausted deliveries dead.
 Only allowlisted notification payloads are retained, deidentified by default;
 raw targets are stored **only** when `NETWATCH_NOTIFY_INCLUDE_RAW_TARGETS=true`.
 Admin `GET /api/notifications/status` shows receipt status and counters, not
-webhook URLs, serialized payloads or secrets.
+webhook URLs, serialized payloads or secrets. It also exposes `in_memory_queue`
+for the legacy best-effort path: approximate queue depth/capacity, live worker
+count, and a process-local `dropped_total` counter. Drops count enqueue failures
+caused by an unavailable worker pool or a full bounded queue. These fields never
+include alert contents, targets, URLs, or secrets. The counter resets on process
+restart and queue depth is a point-in-time estimate; durable receipt metrics
+remain separate under `delivery`.
 
 **Limitations:** this is **at-least-once**, not exactly-once delivery. If NetWatch
 crashes after a webhook accepts a notification but before local acknowledgement,
