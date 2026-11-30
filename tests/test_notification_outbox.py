@@ -187,6 +187,49 @@ def test_sla_breach_is_durable_and_deduplicated_after_claim_reset(monkeypatch, t
     operations_store._sla_notified_alert_ids.clear()
 
 
+def test_existing_outbox_database_migrates_sla_dedup_without_losing_receipts(
+    monkeypatch, tmp_path
+):
+    _db(monkeypatch, tmp_path)
+    _enabled(monkeypatch)
+
+    with inventory_store._connect() as conn:
+        assert outbox.enqueue_notification_receipts(conn, _alert()) == 1
+        original_receipts = [
+            tuple(row)
+            for row in conn.execute(
+                "SELECT event_id, payload, status, attempts FROM notification_deliveries"
+            ).fetchall()
+        ]
+        assert len(original_receipts) == 1
+        conn.execute("DROP TABLE notification_event_dedup")
+
+    # Simulate upgrading a database created before the SLA dedup ledger existed.
+    inventory_store.init_db()
+
+    with inventory_store._connect() as conn:
+        table = conn.execute(
+            "SELECT name FROM sqlite_master "
+            "WHERE type = 'table' AND name = 'notification_event_dedup'"
+        ).fetchone()
+        assert table is not None
+        migrated_receipts = [
+            tuple(row)
+            for row in conn.execute(
+                "SELECT event_id, payload, status, attempts FROM notification_deliveries"
+            ).fetchall()
+        ]
+        assert migrated_receipts == original_receipts
+
+        assert outbox.enqueue_notification_receipts(conn, _alert(), event="sla_breached") == 1
+        marker = conn.execute(
+            "SELECT event_type, channel FROM notification_event_dedup WHERE alert_id = ?",
+            (42,),
+        ).fetchone()
+
+    assert tuple(marker) == ("sla_breached", "webhook")
+
+
 def test_delivery_recovers_after_restart_and_records_receipt(monkeypatch, tmp_path):
     _db(monkeypatch, tmp_path)
     _enabled(monkeypatch)
