@@ -137,3 +137,22 @@ def test_python_coverage_oidc_job_skips_fork_pull_requests() -> None:
         "if: github.event_name != 'pull_request' || "
         "github.event.pull_request.head.repo.full_name == github.repository"
     ) in coverage_job
+
+def test_checkout_steps_do_not_persist_github_token_credentials() -> None:
+    for workflow_name in ("python-ci.yml", "security-ci.yml"):
+        lines = (WORKFLOW_DIR / workflow_name).read_text(encoding="utf-8").splitlines()
+        checkout_count = 0
+        for index, line in enumerate(lines):
+            if not re.search(r"\\buses:\\s*actions/checkout@[0-9a-f]{40}\\b", line):
+                continue
+            checkout_count += 1
+            block = []
+            for candidate in lines[index + 1 :]:
+                if candidate.startswith("      - name:") or re.match(r"^  [A-Za-z0-9_-]+:", candidate):
+                    break
+                block.append(candidate)
+            assert any(
+                re.fullmatch(r"\\s+persist-credentials:\\s*false\\s*", candidate)
+                for candidate in block
+            ), f"{workflow_name}: checkout must not persist its GitHub token in .git/config"
+        assert checkout_count > 0, f"{workflow_name}: expected at least one checkout step"
