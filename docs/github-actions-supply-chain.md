@@ -111,3 +111,11 @@ it is skipped for fork-originated pull requests. Fork PRs still run the full
 Python test job, but do not receive an OIDC-backed coverage upload. This keeps
 OIDC token minting outside untrusted fork workflows while preserving Python CI
 coverage for stacked PR targets.
+
+## Checkout credential persistence
+
+Every maintained `actions/checkout` step sets `persist-credentials: false`. The action still uses its short-lived checkout token to fetch the source, but removes the authentication header from the local Git configuration when checkout finishes. This matters because the CI jobs subsequently execute repository tests and third-party dependencies; later code should not be able to recover the checkout credential from `.git/config`.
+
+The current Python and Security CI jobs do not need authenticated Git operations after checkout. The Codecov job reads local commit metadata and uploads the generated coverage artifact; it does not need a persisted Git credential. If a future workflow genuinely needs authenticated Git access, use a separate narrowly scoped step rather than enabling credential persistence for the entire job.
+
+The regression test `test_checkout_steps_do_not_persist_github_token_credentials` checks every checkout step in both maintained workflows. This reduces credential exposure after fetch; it does not replace least-privilege token permissions, immutable action pins, or careful review of the actions that execute during checkout.
