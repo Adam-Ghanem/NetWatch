@@ -21,6 +21,7 @@ from enterprise_store import enqueue_outbox_event, enterprise_queue_status
 from notification_outbox import enqueue_notification_receipts
 from notifications import (
     NotificationResult,
+    alert_meets_notification_threshold,
     durable_notifications_enabled,
     enqueue_alert_notification,
     notifications_enabled,
@@ -808,7 +809,7 @@ def _release_sla_notification(alert_id: int) -> None:
 
 
 def notify_overdue_alert_transitions(*, now: str | None = None) -> int:
-    """Attempt one notification when an unresolved alert first crosses its SLA."""
+    """Queue durable SLA receipts or attempt one legacy notification per alert."""
     if not notifications_enabled():
         return 0
     _, connect = _database_modules()
@@ -830,6 +831,21 @@ def notify_overdue_alert_transitions(*, now: str | None = None) -> int:
         if not _claim_sla_notification(alert_id):
             continue
         alert = _alert_record(row, now=current_time)
+        if durable_notifications_enabled():
+            if not alert_meets_notification_threshold(alert):
+                _release_sla_notification(alert_id)
+                continue
+            try:
+                with connect() as conn:
+                    queued = enqueue_notification_receipts(conn, alert, event="sla_breached")
+            except Exception:
+                _release_sla_notification(alert_id)
+                LOGGER.error("sla_notification_receipt_enqueue_failed_safely")
+                continue
+            # A zero count means the stable event receipt already exists.
+            attempted += queued
+            continue
+
         result = _send_alert_notification_safely(alert, event="sla_breached")
         if result is None or result.reason in {
             "debounced",
