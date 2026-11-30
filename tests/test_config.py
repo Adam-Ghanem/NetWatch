@@ -74,10 +74,7 @@ def test_env_interval_seconds_uses_default_and_clamps_numeric_values(monkeypatch
         assert parse(name, 3600, minimum=3600, maximum=86400) == expected
 
 
-@pytest.mark.parametrize(
-    "raw",
-    ["", "invalid", "-1", "1.5", "１２"],
-)
+@pytest.mark.parametrize("raw", ["", "invalid", "-1", "1.5", "１２"])
 def test_env_interval_seconds_fails_closed_on_non_decimal_values(monkeypatch, raw):
     name = "NETWATCH_TEST_INTERVAL"
     monkeypatch.setenv(name, raw)
