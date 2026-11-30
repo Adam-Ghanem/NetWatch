@@ -229,11 +229,12 @@ def test_compose_preserves_explicit_empty_ai_provider_limits():
     compose_path = Path(__file__).resolve().parents[1] / "docker-compose.yml"
     compose = compose_path.read_text(encoding="utf-8")
 
-    for expression in (
-        'NETWATCH_AI_TIMEOUT_SECONDS: "${NETWATCH_AI_TIMEOUT_SECONDS-25}"',
-        'NETWATCH_AI_MAX_OUTPUT_TOKENS: "${NETWATCH_AI_MAX_OUTPUT_TOKENS-1200}"',
-        'NETWATCH_AI_MAX_CONCURRENT_REQUESTS: "${NETWATCH_AI_MAX_CONCURRENT_REQUESTS-2}"',
-        'NETWATCH_AI_RATE_LIMIT_REQUESTS: "${NETWATCH_AI_RATE_LIMIT_REQUESTS-5}"',
-        'NETWATCH_AI_RATE_LIMIT_WINDOW_SECONDS: "${NETWATCH_AI_RATE_LIMIT_WINDOW_SECONDS-600}"',
+    for name, default in (
+        ("NETWATCH_AI_TIMEOUT_SECONDS", "25"),
+        ("NETWATCH_AI_MAX_OUTPUT_TOKENS", "1200"),
+        ("NETWATCH_AI_MAX_CONCURRENT_REQUESTS", "2"),
+        ("NETWATCH_AI_RATE_LIMIT_REQUESTS", "5"),
+        ("NETWATCH_AI_RATE_LIMIT_WINDOW_SECONDS", "600"),
     ):
+        expression = f'{name}: "${{{name}-{default}}}"'
         assert expression in compose
