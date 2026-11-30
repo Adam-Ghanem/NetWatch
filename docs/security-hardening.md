@@ -26,6 +26,8 @@ This document records the defensive controls used in NetWatch.
 
 ## UI safety
 
+The local role-key reveal control is a native button with an explicit `aria-controls` relationship and `aria-pressed` state. Toggling visibility changes only the password input type and does not create another persisted copy of the key.
+
 The supported dashboard is the same-origin FastAPI frontend. Role keys stay in browser session storage, and approved network actions require server-enforced authorization. Historical Streamlit code remains in the source tree but is intentionally excluded from installation and Docker Compose: its published Pillow < 13 constraint prevents applying the critical fixes in Pillow 13.0.0. Do not run the legacy application or bypass the dependency audit until compatible patched upstream releases exist.
 
 `safe_text.py` continues to sanitize report and legacy-compatible text.
