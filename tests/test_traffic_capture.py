@@ -350,4 +350,3 @@ def test_unfragmented_udp_length_cannot_exceed_declared_ip_payload():
     assert record["source_port"] is None
     assert record["destination_port"] is None
     assert "_protocol_event" not in record
-
