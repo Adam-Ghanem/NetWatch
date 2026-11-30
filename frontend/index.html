@@ -45,7 +45,7 @@
       <label for="api-key">Local role key</label>
       <div class="secret-row">
         <input id="api-key" name="api-key" type="password" autocomplete="off" placeholder="Paste NETWATCH_API_KEY" required />
-        <button id="toggle-key" class="button ghost compact" type="button">Show</button>
+        <button id="toggle-key" class="button ghost compact" type="button" aria-label="Toggle API key visibility" aria-controls="api-key" aria-pressed="false">Show</button>
       </div>
       <button class="button primary full" type="submit">Connect securely</button>
       <p id="connect-status" class="form-status"></p>
