@@ -2,11 +2,13 @@ from __future__ import annotations
 
 import io
 import json
+import queue
 import threading
 import urllib.error
 import urllib.request
 from email.message import Message
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -350,3 +352,138 @@ def test_notification_status_never_returns_configured_urls(monkeypatch, tmp_path
     assert response.json()["channels"][0] == {"kind": "webhook", "enabled": True}
     assert "hooks.example.test" not in response.text
     assert "super-secret-path" not in response.text
+    queue_status = response.json()["in_memory_queue"]
+    assert set(queue_status) == {
+        "queued_approx",
+        "capacity",
+        "dropped_total",
+        "workers_alive",
+        "worker_limit",
+    }
+    assert queue_status["capacity"] == 512
+
+
+def test_notification_queue_status_counts_drops_without_exposing_alerts(monkeypatch):
+    _configure_webhook(monkeypatch)
+    monkeypatch.setattr(notifications, "_notification_queue_dropped_total", 0)
+    test_queue: queue.Queue[dict] = queue.Queue(maxsize=1)
+    test_queue.put({"target": "sensitive.internal"})
+    monkeypatch.setattr(notifications, "_notification_queue", test_queue)
+    monkeypatch.setattr(notifications, "_notification_workers", {})
+    monkeypatch.setattr(notifications, "_ensure_notification_workers", lambda: True)
+
+    assert notifications.enqueue_alert_notification(_alert()) is False
+
+    monkeypatch.setattr(notifications, "_ensure_notification_workers", lambda: False)
+    assert notifications.enqueue_alert_notification(_alert()) is False
+
+    status = notifications.notification_queue_status()
+    assert status == {
+        "queued_approx": 1,
+        "capacity": 1,
+        "dropped_total": 2,
+        "workers_alive": 0,
+        "worker_limit": 2,
+    }
+    assert "sensitive.internal" not in json.dumps(status)
+
+
+def test_notification_worker_startup_retries_only_missing_worker(monkeypatch):
+    attempts: list[str] = []
+    fail_second_start = True
+
+    class _FakeThread:
+        def __init__(self, *, target, name, daemon):
+            assert target is notifications._notification_worker
+            assert daemon is True
+            self.name = name
+            self.alive = False
+
+        def start(self):
+            nonlocal fail_second_start
+            attempts.append(self.name)
+            if self.name.endswith("-2") and fail_second_start:
+                fail_second_start = False
+                raise RuntimeError("simulated thread limit")
+            self.alive = True
+
+        def is_alive(self):
+            return self.alive
+
+    monkeypatch.setattr(notifications, "_notification_workers", {})
+    monkeypatch.setattr(notifications, "_notification_workers_started", 0)
+    monkeypatch.setattr(notifications, "threading", SimpleNamespace(Thread=_FakeThread))
+
+    assert notifications._ensure_notification_workers() is True
+    assert notifications._notification_workers_started == 1
+    assert notifications._ensure_notification_workers() is True
+    assert notifications._notification_workers_started == 2
+    assert notifications._ensure_notification_workers() is True
+    assert attempts == [
+        "netwatch-notification-delivery-1",
+        "netwatch-notification-delivery-2",
+        "netwatch-notification-delivery-2",
+    ]
+
+
+def test_enqueue_drops_notification_when_no_worker_can_start(monkeypatch):
+    notifications._reset_notification_state_for_tests()
+    monkeypatch.setenv("NETWATCH_WEBHOOK_URL", "https://hooks.example.test/netwatch-secret")
+    monkeypatch.delenv("NETWATCH_SLACK_WEBHOOK_URL", raising=False)
+    monkeypatch.setenv("NETWATCH_NOTIFY_MIN_SEVERITY", "High")
+    monkeypatch.setattr(notifications, "_notification_workers", {})
+    monkeypatch.setattr(notifications, "_notification_workers_started", 0)
+
+    class _FailingThread:
+        def __init__(self, *, target, name, daemon):
+            assert target is notifications._notification_worker
+            assert daemon is True
+
+        def start(self):
+            raise RuntimeError("simulated thread limit")
+
+    monkeypatch.setattr(notifications, "threading", SimpleNamespace(Thread=_FailingThread))
+    queued_before = notifications._notification_queue.qsize()
+
+    assert notifications.enqueue_alert_notification(_alert()) is False
+    assert notifications._notification_workers_started == 0
+    assert notifications._notification_queue.qsize() == queued_before
+
+
+def test_notification_worker_pool_replaces_exited_worker(monkeypatch):
+    started_names: list[str] = []
+
+    class _FakeThread:
+        def __init__(self, *, target, name, daemon):
+            assert target is notifications._notification_worker
+            assert daemon is True
+            self.name = name
+            self.alive = False
+
+        def start(self):
+            started_names.append(self.name)
+            self.alive = True
+
+        def is_alive(self):
+            return self.alive
+
+    workers: dict[int, _FakeThread] = {}
+    monkeypatch.setattr(notifications, "_notification_workers", workers)
+    monkeypatch.setattr(notifications, "_notification_workers_started", 0)
+    monkeypatch.setattr(notifications, "threading", SimpleNamespace(Thread=_FakeThread))
+
+    assert notifications._ensure_notification_workers() is True
+    first_worker = workers[1]
+    second_worker = workers[2]
+    first_worker.alive = False
+
+    assert notifications._ensure_notification_workers() is True
+    assert workers[1] is not first_worker
+    assert workers[1].name == "netwatch-notification-delivery-1"
+    assert workers[2] is second_worker
+    assert notifications._notification_workers_started == 2
+    assert started_names == [
+        "netwatch-notification-delivery-1",
+        "netwatch-notification-delivery-2",
+        "netwatch-notification-delivery-1",
+    ]

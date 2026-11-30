@@ -127,6 +127,7 @@ from notification_outbox import notification_delivery_status, process_notificati
 from notifications import (
     durable_notifications_enabled,
     notification_channel_status,
+    notification_queue_status,
     notifications_enabled,
     send_alert_notification,
 )
@@ -2020,6 +2021,7 @@ def notifications_status(
         "channels": notification_channel_status(),
         "durable_alert_created_enabled": durable_notifications_enabled(),
         "delivery": notification_delivery_status(),
+        "in_memory_queue": notification_queue_status(),
     }
 
 
