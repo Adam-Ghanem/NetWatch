@@ -209,8 +209,7 @@ def scan_udp_services(
     # Read only one item beyond the supported limit; never materialize an
     # arbitrary or unbounded iterable supplied by a caller.
     selected = tuple(
-        str(item).strip().lower()
-        for item in islice(services, len(_SERVICE_PROFILES) + 1)
+        str(item).strip().lower() for item in islice(services, len(_SERVICE_PROFILES) + 1)
     )
     unknown = sorted(set(selected) - set(_SERVICE_PROFILES))
     if unknown:
