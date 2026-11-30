@@ -199,9 +199,7 @@ def notification_queue_status() -> dict[str, int]:
     with _state_lock:
         dropped_total = _notification_queue_dropped_total
     with _worker_lock:
-        workers_alive = sum(
-            worker.is_alive() for worker in _notification_workers.values()
-        )
+        workers_alive = sum(worker.is_alive() for worker in _notification_workers.values())
     return {
         "queued_approx": _notification_queue.qsize(),
         "capacity": _notification_queue.maxsize,
