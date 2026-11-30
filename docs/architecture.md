@@ -162,6 +162,7 @@ NetWatch is intended for approved local environments and applies these controls:
 - Separate liveness and readiness probes
 - Bounded simultaneous scans
 - One metadata capture by default, with hard 15-second and 1,000-matching-frame request limits
+- IPv6 extension-header traversal is capped at 8 headers and 256 bytes; a header that would exceed the byte budget is not consumed and upper-layer transport metadata is not inferred
 - Exact interface allowlisting and IP/port/protocol filters; packet payload bytes are immediately discarded and never persisted
 - Scheduler disabled by default and limited to persisted Admin-approved CIDRs
 - Atomic due-policy claims and one policy execution per scheduler cycle
