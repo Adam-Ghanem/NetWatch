@@ -123,7 +123,6 @@ def test_compose_preserves_explicit_empty_auto_interval():
     )
 
 
-
 def test_env_bounded_int_fail_safe_uses_default_and_clamps_numeric_values(monkeypatch):
     name = "NETWATCH_TEST_SAFE_INT"
     monkeypatch.delenv(name, raising=False)
@@ -137,18 +136,11 @@ def test_env_bounded_int_fail_safe_uses_default_and_clamps_numeric_values(monkey
 
 
 @pytest.mark.parametrize("raw", ["", "invalid", "-1", "1.5", "１２"])
-def test_env_bounded_int_fail_safe_uses_conservative_value_for_malformed_input(
-    monkeypatch, raw
-):
+def test_env_bounded_int_fail_safe_uses_conservative_value_for_malformed_input(monkeypatch, raw):
     name = "NETWATCH_TEST_SAFE_INT"
     monkeypatch.setenv(name, raw)
 
-    assert (
-        config._env_bounded_int_fail_safe(
-            name, 5, minimum=1, maximum=10, invalid_value=3
-        )
-        == 3
-    )
+    assert config._env_bounded_int_fail_safe(name, 5, minimum=1, maximum=10, invalid_value=3) == 3
 
 
 def test_env_bounded_int_fail_safe_handles_very_long_decimal_values(monkeypatch):
@@ -202,27 +194,33 @@ def test_unset_ai_provider_limits_keep_existing_defaults():
 
 
 def test_malformed_ai_provider_limits_use_conservative_bounds():
-    assert _fresh_ai_provider_limits(
-        {
-            "NETWATCH_AI_TIMEOUT_SECONDS": "",
-            "NETWATCH_AI_MAX_OUTPUT_TOKENS": "invalid",
-            "NETWATCH_AI_MAX_CONCURRENT_REQUESTS": "-1",
-            "NETWATCH_AI_RATE_LIMIT_REQUESTS": "１２",
-            "NETWATCH_AI_RATE_LIMIT_WINDOW_SECONDS": "1.5",
-        }
-    ) == "5 256 1 1 86400"
+    assert (
+        _fresh_ai_provider_limits(
+            {
+                "NETWATCH_AI_TIMEOUT_SECONDS": "",
+                "NETWATCH_AI_MAX_OUTPUT_TOKENS": "invalid",
+                "NETWATCH_AI_MAX_CONCURRENT_REQUESTS": "-1",
+                "NETWATCH_AI_RATE_LIMIT_REQUESTS": "１２",
+                "NETWATCH_AI_RATE_LIMIT_WINDOW_SECONDS": "1.5",
+            }
+        )
+        == "5 256 1 1 86400"
+    )
 
 
 def test_valid_ai_provider_limits_preserve_numeric_configuration():
-    assert _fresh_ai_provider_limits(
-        {
-            "NETWATCH_AI_TIMEOUT_SECONDS": "30",
-            "NETWATCH_AI_MAX_OUTPUT_TOKENS": "900",
-            "NETWATCH_AI_MAX_CONCURRENT_REQUESTS": "3",
-            "NETWATCH_AI_RATE_LIMIT_REQUESTS": "12",
-            "NETWATCH_AI_RATE_LIMIT_WINDOW_SECONDS": "1800",
-        }
-    ) == "30 900 3 12 1800"
+    assert (
+        _fresh_ai_provider_limits(
+            {
+                "NETWATCH_AI_TIMEOUT_SECONDS": "30",
+                "NETWATCH_AI_MAX_OUTPUT_TOKENS": "900",
+                "NETWATCH_AI_MAX_CONCURRENT_REQUESTS": "3",
+                "NETWATCH_AI_RATE_LIMIT_REQUESTS": "12",
+                "NETWATCH_AI_RATE_LIMIT_WINDOW_SECONDS": "1800",
+            }
+        )
+        == "30 900 3 12 1800"
+    )
 
 
 def test_compose_preserves_explicit_empty_ai_provider_limits():
