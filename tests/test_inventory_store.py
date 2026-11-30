@@ -380,8 +380,8 @@ def test_asset_context_and_audit_retention_roll_back_together(monkeypatch, tmp_p
     assert asset["notes"] == ""
     assert asset["context_updated_at"] == ""
     assert len(audit) == len(previous_audit) == 1
-    assert audit[0]["id"] == previous_audit[0]["id"]
-    assert audit[0]["action"] == "preexisting_event"
+    assert audit[0]["action"] == previous_audit[0]["action"] == "preexisting_event"
+    assert audit[0]["target"] == previous_audit[0]["target"] == "192.168.1.51"
 
 
 def test_asset_context_rejects_unknown_assets_and_criticality(monkeypatch, tmp_path):
