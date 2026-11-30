@@ -363,3 +363,21 @@ def test_structured_provider_strings_are_individually_bounded():
 
     with pytest.raises(AIProviderError, match="invalid structured brief"):
         parse_openai_response({"output_text": json.dumps(payload)})
+
+
+def test_bounded_int_handles_non_finite_numeric_evidence():
+    assert ai_advisor._bounded_int(float("inf"), maximum=100) == 100
+    assert ai_advisor._bounded_int(float("-inf"), maximum=100) == 0
+    assert ai_advisor._bounded_int(float("nan"), maximum=100) == 0
+
+
+def test_deidentified_snapshot_saturates_positive_exposure_overflow():
+    snapshot = build_deidentified_snapshot(
+        inventory_rows=[{"exposure_score": float("inf")}],
+        port_rows=[],
+        alert_rows=[],
+        change_rows=[],
+        operation_metrics={},
+    )
+
+    assert snapshot["assets"]["maximum_exposure_score"] == 10_000

@@ -49,6 +49,9 @@ closed. Existing OpenAI installations continue to use OpenAI by default.
   owner, notes or packet content).
 - Both use structured JSON output and server-side Pydantic validation. Invalid,
   refused, incomplete or oversized responses fail closed.
+- Snapshot numeric aggregation is bounded: positive numeric overflow saturates at
+  the field maximum rather than understating exposure; NaN and unparseable
+  values are treated as unavailable so one malformed row cannot abort analysis.
 - No provider has network scan, shell or remediation tools.
 - The app enforces rate/concurrency/time limits, daily AI budgets and
   provider/model-specific caching. Configure spend/rate caps at the provider.
