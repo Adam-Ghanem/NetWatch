@@ -302,6 +302,31 @@ def test_timeout_is_tightly_bounded():
         udp_service_scanner.scan_udp_services("192.168.1.10", timeout=2.0)
 
 
+def test_service_selection_bounds_unbounded_iterables_before_socket_creation():
+    consumed = []
+    socket_created = False
+
+    def unbounded_services():
+        while True:
+            consumed.append("dns")
+            yield "dns"
+
+    def unexpected_socket(*_args, **_kwargs):
+        nonlocal socket_created
+        socket_created = True
+        raise AssertionError("socket should not be created")
+
+    with pytest.raises(ValueError, match="must be unique"):
+        udp_service_scanner.scan_udp_services(
+            "192.168.1.10",
+            services=unbounded_services(),
+            socket_factory=unexpected_socket,
+        )
+
+    assert consumed == ["dns", "dns", "dns"]
+    assert socket_created is False
+
+
 def test_dns_nonstandard_opcode_does_not_claim_service_identity(monkeypatch):
     monkeypatch.setattr(udp_service_scanner.secrets, "token_bytes", lambda size: b"NW")
     # QR=1 with OPCODE=2 (STATUS), but NetWatch sent a standard QUERY (OPCODE=0).

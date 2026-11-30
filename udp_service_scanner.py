@@ -6,6 +6,7 @@ import secrets
 import socket
 import time
 from collections.abc import Callable, Iterable
+from itertools import islice
 from typing import Any
 
 from security import validate_target_ip
@@ -198,12 +199,18 @@ def scan_udp_services(
     datagram, performs no retry, receives at most 512 bytes, and treats silence as
     ``Open|Filtered`` rather than claiming the service is closed. Valid responses
     must correlate to the exact request and expose only bounded protocol-header
-    metadata; response payloads and correlation tokens are not retained.
+    metadata; response payloads and correlation tokens are not retained. The
+    profile iterable is consumed only through the first over-limit item, so
+    caller-provided generators cannot be materialized without bound.
     """
     if not math.isfinite(timeout) or not _UDP_TIMEOUT_MIN <= timeout <= _UDP_TIMEOUT_MAX:
         raise ValueError("UDP timeout must be between 0.05 and 1.0 seconds.")
 
-    selected = tuple(str(item).strip().lower() for item in services)
+    # Read only one item beyond the supported limit; never materialize an
+    # arbitrary or unbounded iterable supplied by a caller.
+    selected = tuple(
+        str(item).strip().lower() for item in islice(services, len(_SERVICE_PROFILES) + 1)
+    )
     unknown = sorted(set(selected) - set(_SERVICE_PROFILES))
     if unknown:
         raise ValueError(f"Unsupported UDP service profile: {unknown[0]}")

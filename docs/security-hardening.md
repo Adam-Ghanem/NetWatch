@@ -7,6 +7,7 @@ This document records the defensive controls used in NetWatch.
 - Public Internet targets are blocked by validation logic.
 - The app accepts only private, loopback, or link-local addresses.
 - CIDR scans have a maximum host limit.
+- UDP service checks accept only DNS/NTP and at most two unique profiles; over-limit iterables are rejected after one look-ahead item, before any socket activity.
 - Scan actions require a permission checkbox.
 - API rate, concurrency, inventory, worker, and timeout inputs have upper bounds.
 - Scheduled policies accept only the same validated private CIDRs and have a 15-minute minimum interval.
