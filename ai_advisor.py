@@ -125,6 +125,12 @@ def _count_choice(rows: list[dict[str, Any]], field: str, choices: set[str]) -> 
 def _bounded_int(value: Any, *, maximum: int = 1_000_000) -> int:
     try:
         parsed = int(value)
+    except OverflowError:
+        # A positive numeric overflow must not understate exposure evidence.
+        try:
+            return maximum if value > 0 else 0
+        except TypeError:
+            return 0
     except (TypeError, ValueError):
         return 0
     return max(0, min(parsed, maximum))
