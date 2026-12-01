@@ -102,3 +102,8 @@ organization's data-processing/privacy approval and provider spend controls.
 Run `pytest -q tests/test_ai_advisor.py tests/test_ai_anthropic.py
 tests/test_api.py` for mocked provider, privacy, auth and cache checks.
 A staging test with an actual key is still required for production approval.
+
+
+## Evidence boolean normalization
+
+AI evidence snapshots treat the `overdue` case flag as true only for an actual boolean `true` or SQLite's integer representation `1`. Truthy strings, floats, containers, and other malformed values are treated as false; they are never coerced with Python truthiness. This prevents malformed stored/API data such as the string `"false"` from being reported to a provider as an overdue case.

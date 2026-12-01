@@ -130,6 +130,11 @@ def _bounded_int(value: Any, *, maximum: int = 1_000_000) -> int:
     return max(0, min(parsed, maximum))
 
 
+def _is_explicit_true(value: Any) -> bool:
+    """Accept JSON booleans and SQLite's integer boolean representation only."""
+    return value is True or (type(value) is int and value == 1)
+
+
 def build_deidentified_snapshot(
     *,
     inventory_rows: list[dict[str, Any]],
@@ -164,7 +169,7 @@ def build_deidentified_snapshot(
                 "status": status if status in _STATUSES else "open",
                 "category": category if category in _CASE_CATEGORIES else "other",
                 "occurrences": max(1, _bounded_int(row.get("occurrence_count"), maximum=100_000)),
-                "overdue": bool(row.get("overdue", False)),
+                "overdue": _is_explicit_true(row.get("overdue", False)),
             }
         )
 

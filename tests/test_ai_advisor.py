@@ -103,6 +103,33 @@ def _brief_json() -> str:
     )
 
 
+@pytest.mark.parametrize(
+    ("raw_overdue", "expected"),
+    [
+        (True, True),
+        (1, True),
+        (False, False),
+        (0, False),
+        ("true", False),
+        ("false", False),
+        ("1", False),
+        ("", False),
+        (None, False),
+        ([], False),
+    ],
+)
+def test_snapshot_overdue_flag_rejects_truthy_non_boolean_values(raw_overdue, expected):
+    snapshot = build_deidentified_snapshot(
+        inventory_rows=[],
+        port_rows=[],
+        alert_rows=[{"overdue": raw_overdue}],
+        change_rows=[],
+        operation_metrics={},
+    )
+
+    assert snapshot["cases"]["top_cases"][0]["overdue"] is expected
+
+
 def test_deidentified_snapshot_excludes_sensitive_inventory_fields():
     snapshot = _snapshot()
     encoded = json.dumps(snapshot, sort_keys=True)
