@@ -71,3 +71,8 @@ Admin snapshot downloads use SQLite's backup API instead of copying live databas
 ## Remaining production requirements
 
 For a remote or multi-user production deployment, place NetWatch behind an approved OIDC-aware TLS gateway, configure dedicated least-privilege groups, inject managed secrets, export audit/log evidence to append-only storage, configure provider spend/rate controls, automate encrypted off-host backups with restore drills, and complete monitoring, report approval, AI/privacy, retention, and deployment security reviews. The `shared_service` mode fails closed until external workers with leader election, shared transactional storage, distributed rate/quota state, object storage, tenant/resource policy enforcement, and migration tests are deployed. Selecting the mode alone never enables active-active behavior.
+
+
+### Bounded VLAN tag parsing
+
+Live Ethernet metadata parsing accepts single-tag 802.1Q and stacked 802.1ad/802.1Q frames, including the common 0x9100 provider-tag EtherType. The parser records at most two VLAN IDs in outer-to-inner order; the existing `vlan_id` field remains the outermost tag for compatibility. Truncated tags and stacks deeper than two tags are rejected rather than guessed. This is metadata-only parsing and does not expand capture scope or retain packet payloads.
