@@ -292,13 +292,33 @@ def build_openai_request_payload(
 
 
 def _output_text(payload: dict[str, Any]) -> str:
+    if not isinstance(payload, dict):
+        raise AIProviderError(
+            "invalid_provider_response",
+            "The intelligence provider returned an invalid response shape.",
+            http_status=502,
+        )
     direct = payload.get("output_text")
     if isinstance(direct, str) and direct.strip():
         return direct
-    for item in payload.get("output", []):
+    output = payload.get("output", [])
+    if not isinstance(output, list):
+        raise AIProviderError(
+            "invalid_provider_response",
+            "The intelligence provider returned an invalid response shape.",
+            http_status=502,
+        )
+    for item in output:
         if not isinstance(item, dict):
             continue
-        for content in item.get("content", []):
+        contents = item.get("content", [])
+        if not isinstance(contents, list):
+            raise AIProviderError(
+                "invalid_provider_response",
+                "The intelligence provider returned an invalid response shape.",
+                http_status=502,
+            )
+        for content in contents:
             if not isinstance(content, dict):
                 continue
             if content.get("type") == "refusal":
@@ -318,6 +338,12 @@ def _output_text(payload: dict[str, Any]) -> str:
 
 
 def parse_openai_response(payload: dict[str, Any]) -> AIProviderResult:
+    if not isinstance(payload, dict):
+        raise AIProviderError(
+            "invalid_provider_response",
+            "The intelligence provider returned an invalid response shape.",
+            http_status=502,
+        )
     try:
         brief = IntelligenceBrief.model_validate_json(_output_text(payload))
     except ValidationError as exc:
