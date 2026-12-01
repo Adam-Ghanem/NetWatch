@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added bounded QinQ/stacked VLAN metadata parsing for up to two 802.1ad/802.1Q tags, preserving the legacy outer VLAN field and rejecting truncated or over-depth stacks.
+
 - Upgraded `cryptography` to 50.0.0 to resolve the dependency vulnerability identified by the security audit.
 - Added a protected per-asset evidence timeline API and Inventory dashboard panel combining discovery changes, direct checks, and network observations with IPv4 validation and bounded limits.
 - Added storage and API regression coverage for timeline scoping, bounded results, authentication, and invalid targets.

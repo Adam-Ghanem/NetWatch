@@ -226,11 +226,16 @@ def parse_ethernet_frame(
     source_mac = _mac_from_bytes(frame[6:12])
     ether_type = struct.unpack("!H", frame[12:14])[0]
     offset = 14
-    vlan_id: int | None = None
-    if ether_type in {0x8100, 0x88A8} and len(frame) >= 18:
-        vlan_tag, ether_type = struct.unpack("!HH", frame[14:18])
-        vlan_id = vlan_tag & 0x0FFF
-        offset = 18
+    vlan_ids: list[int] = []
+    # Support bounded 802.1Q / 802.1ad provider/customer tag stacks.
+    while ether_type in {0x8100, 0x88A8, 0x9100}:
+        if len(vlan_ids) >= 2 or len(frame) < offset + 4:
+            return None
+        vlan_tag, ether_type = struct.unpack("!HH", frame[offset : offset + 4])
+        vlan_ids.append(vlan_tag & 0x0FFF)
+        offset += 4
+    # Keep the legacy field as the outermost VLAN ID; expose the full stack too.
+    vlan_id: int | None = vlan_ids[0] if vlan_ids else None
 
     source_ip = "-"
     destination_ip = "-"
@@ -315,6 +320,7 @@ def parse_ethernet_frame(
         "destination_port": destination_port,
         "tcp_flags": tcp_flags,
         "vlan_id": vlan_id,
+        "vlan_ids": list(vlan_ids),
         "ipv6_extension_headers": list(ipv6_extension_headers),
         "ipv6_fragmented": ipv6_fragmented,
         "ipv6_first_fragment": ipv6_first_fragment,

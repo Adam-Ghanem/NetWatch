@@ -78,6 +78,12 @@ def _vlan_udp_frame() -> bytes:
     return ethernet + ipv4 + udp
 
 
+def _qinq_udp_frame() -> bytes:
+    frame = _vlan_udp_frame()
+    stacked_tags = struct.pack("!HHHHH", 0x88A8, 200, 0x8100, 100, 0x0800)
+    return frame[:12] + stacked_tags + frame[18:]
+
+
 def test_parser_exposes_headers_without_payload_or_hex_dump():
     record = parse_ethernet_frame(
         _tcp_frame(),
@@ -116,6 +122,30 @@ def test_vlan_and_udp_headers_are_reported_without_payload():
     assert record["source_port"] == 53_000
     assert record["destination_port"] == 53
     assert "payload" not in record
+
+
+def test_qinq_vlan_stack_preserves_outer_legacy_id_and_all_tags():
+    record = parse_ethernet_frame(_qinq_udp_frame(), 1)
+
+    assert record is not None
+    assert record["protocol"] == "UDP"
+    assert record["vlan_id"] == 200
+    assert record["vlan_ids"] == [200, 100]
+    assert record["source_port"] == 53_000
+    assert record["destination_port"] == 53
+
+
+def test_vlan_parser_rejects_truncated_or_excessive_tag_stacks():
+    truncated = bytes.fromhex("001CB3000001286C0700000181000001")
+    triple_tag = _qinq_udp_frame()
+    triple_tag = (
+        triple_tag[:12]
+        + struct.pack("!HHHHHHH", 0x88A8, 1, 0x8100, 2, 0x8100, 3, 0x0800)
+        + triple_tag[22:]
+    )
+
+    assert parse_ethernet_frame(truncated, 1) is None
+    assert parse_ethernet_frame(triple_tag, 2) is None
 
 
 def test_capture_filters_are_validated_and_applied():
