@@ -363,3 +363,22 @@ def test_structured_provider_strings_are_individually_bounded():
 
     with pytest.raises(AIProviderError, match="invalid structured brief"):
         parse_openai_response({"output_text": json.dumps(payload)})
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"output": None},
+        {"output": "not-a-list"},
+        {"output": [{"content": None}]},
+        {"output": [{"content": {"type": "output_text", "text": _brief_json()}}]},
+        None,
+        [],
+    ],
+)
+def test_malformed_provider_response_containers_fail_closed(payload):
+    with pytest.raises(AIProviderError) as exc_info:
+        parse_openai_response(payload)
+
+    assert exc_info.value.code == "invalid_provider_response"
+    assert exc_info.value.http_status == 502
