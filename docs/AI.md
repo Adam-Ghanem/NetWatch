@@ -102,3 +102,13 @@ organization's data-processing/privacy approval and provider spend controls.
 Run `pytest -q tests/test_ai_advisor.py tests/test_ai_anthropic.py
 tests/test_api.py` for mocked provider, privacy, auth and cache checks.
 A staging test with an actual key is still required for production approval.
+
+
+### Malformed provider response handling
+
+The OpenAI response parser validates the top-level payload and the nested
+output/content containers before traversal. Unexpected container types are
+treated as an invalid provider response (HTTP 502) rather than leaking
+TypeError or AttributeError into the scheduler. Refusal responses retain
+their dedicated refusal outcome. Local monitoring remains independent of
+provider response validity.
