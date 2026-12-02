@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import math
 import re
 import socket
 import urllib.error
@@ -125,7 +126,7 @@ def _count_choice(rows: list[dict[str, Any]], field: str, choices: set[str]) -> 
 def _bounded_int(value: Any, *, maximum: int = 1_000_000) -> int:
     # SQLite REAL values can reach this boundary as floats. Do not silently
     # truncate fractional evidence into a different integer count or score.
-    if isinstance(value, float) and not value.is_integer():
+    if isinstance(value, float) and math.isfinite(value) and not value.is_integer():
         return 0
     try:
         parsed = int(value)
