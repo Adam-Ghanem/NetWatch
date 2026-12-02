@@ -123,9 +123,12 @@ def _count_choice(rows: list[dict[str, Any]], field: str, choices: set[str]) -> 
 
 
 def _bounded_int(value: Any, *, maximum: int = 1_000_000) -> int:
+    # bool is a subclass of int in Python, but it is not valid numeric evidence.
+    if isinstance(value, bool):
+        return 0
     try:
         parsed = int(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return 0
     return max(0, min(parsed, maximum))
 
