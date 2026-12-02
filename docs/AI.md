@@ -49,6 +49,7 @@ closed. Existing OpenAI installations continue to use OpenAI by default.
   owner, notes or packet content).
 - Both use structured JSON output and server-side Pydantic validation. Invalid,
   refused, incomplete or oversized responses fail closed.
+- Numeric evidence counters reject Python boolean values instead of coercing `true` to `1`; malformed values use the documented zero fallback.
 - No provider has network scan, shell or remediation tools.
 - The app enforces rate/concurrency/time limits, daily AI budgets and
   provider/model-specific caching. Configure spend/rate caps at the provider.

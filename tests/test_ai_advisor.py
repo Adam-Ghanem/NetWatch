@@ -103,6 +103,26 @@ def _brief_json() -> str:
     )
 
 
+@pytest.mark.parametrize("value", [True, False])
+def test_bounded_int_rejects_boolean_values(value):
+    assert ai_advisor._bounded_int(value) == 0
+
+
+def test_deidentified_snapshot_does_not_count_boolean_metrics_as_numeric_evidence():
+    snapshot = build_deidentified_snapshot(
+        inventory_rows=[{"exposure_score": True}],
+        port_rows=[],
+        alert_rows=[{"id": 1, "occurrence_count": True}],
+        change_rows=[],
+        operation_metrics={"open": True, "overdue": False},
+    )
+
+    assert snapshot["assets"]["maximum_exposure_score"] == 0
+    assert snapshot["cases"]["top_cases"][0]["occurrences"] == 1
+    assert snapshot["operations"]["open_cases"] == 0
+    assert snapshot["operations"]["overdue_cases"] == 0
+
+
 def test_deidentified_snapshot_excludes_sensitive_inventory_fields():
     snapshot = _snapshot()
     encoded = json.dumps(snapshot, sort_keys=True)
