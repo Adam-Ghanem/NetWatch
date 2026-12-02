@@ -128,7 +128,7 @@ def _bounded_int(value: Any, *, maximum: int = 1_000_000) -> int:
         return 0
     try:
         parsed = int(value)
-    except (TypeError, ValueError, OverflowError):
+    except (TypeError, ValueError):
         return 0
     return max(0, min(parsed, maximum))
 
