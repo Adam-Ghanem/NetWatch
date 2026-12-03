@@ -43,15 +43,18 @@ def _expected_digest(value: str | None) -> str | None:
     return normalized
 
 
+DEFAULT_EXPECTED_SCHEMA = 11
+
+
 def verify(
     path: Path,
-    expected_schema: int | None = None,
+    expected_schema: int = DEFAULT_EXPECTED_SCHEMA,
     expected_sha256: str | None = None,
 ) -> dict[str, object]:
     """Verify a *stopped, standalone* SQLite snapshot without changing it."""
     if not path.is_file() or path.stat().st_size == 0:
         raise ValueError("Backup file is missing or empty.")
-    if expected_schema is not None and expected_schema < 1:
+    if expected_schema < 1:
         raise ValueError("Expected schema must be a positive integer.")
 
     expected_hash = _expected_digest(expected_sha256)
@@ -72,7 +75,7 @@ def verify(
         schema = int(connection.execute("PRAGMA user_version").fetchone()[0])
         if schema < 1:
             raise ValueError("Backup has no NetWatch schema version.")
-        if expected_schema is not None and schema != expected_schema:
+        if schema != expected_schema:
             raise ValueError(f"Expected schema {expected_schema}, found {schema}.")
 
         present = {
@@ -112,7 +115,12 @@ def verify(
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("backup", type=Path)
-    parser.add_argument("--expected-schema", type=int, default=None)
+    parser.add_argument(
+        "--expected-schema",
+        type=int,
+        default=DEFAULT_EXPECTED_SCHEMA,
+        help="Exact NetWatch schema version required (default: 11).",
+    )
     parser.add_argument(
         "--expected-sha256",
         help="SHA-256 received through a separately trusted channel.",
