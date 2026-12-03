@@ -8,7 +8,7 @@ import pytest
 from scripts.verify_sqlite_backup import TABLES, verify
 
 
-def _backup(path, *, schema=10):
+def _backup(path, *, schema=11):
     with sqlite3.connect(path) as connection:
         connection.execute(f"PRAGMA user_version = {schema}")
         for table in TABLES:
@@ -28,7 +28,7 @@ def test_backup_verification_is_read_only_and_checks_schema(tmp_path):
     original = path.read_bytes()
     expected_hash = hashlib.sha256(original).hexdigest()
 
-    report = verify(path, expected_schema=10, expected_sha256=expected_hash.upper())
+    report = verify(path, expected_schema=11, expected_sha256=expected_hash.upper())
 
     assert report["integrity"] == "ok"
     assert report["foreign_key_violations"] == 0
@@ -50,9 +50,9 @@ def test_backup_verification_rejects_empty_or_wrong_schema(tmp_path):
         verify(empty)
 
     path = tmp_path / "backup.sqlite3"
-    _backup(path, schema=9)
-    with pytest.raises(ValueError, match="Expected schema 10"):
-        verify(path, expected_schema=10)
+    _backup(path, schema=10)
+    with pytest.raises(ValueError, match="Expected schema 11"):
+        verify(path, expected_schema=11)
     with pytest.raises(ValueError, match="positive integer"):
         verify(path, expected_schema=0)
 
@@ -65,6 +65,14 @@ def test_backup_verification_rejects_incomplete_schema(tmp_path):
 
     with pytest.raises(ValueError, match="Missing required NetWatch tables"):
         verify(path, expected_schema=10)
+
+
+def test_backup_verification_requires_current_schema_by_default(tmp_path):
+    path = tmp_path / "legacy.sqlite3"
+    _backup(path, schema=10)
+
+    with pytest.raises(ValueError, match="Expected schema 11"):
+        verify(path)
 
 
 def test_backup_verification_rejects_missing_schema_version(tmp_path):
