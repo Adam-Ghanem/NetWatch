@@ -90,7 +90,7 @@ def test_backup_verification_rejects_broken_foreign_keys(tmp_path):
         connection.execute("INSERT INTO operation_alerts (asset_id) VALUES (999)")
 
     with pytest.raises(ValueError, match="foreign key violations"):
-        verify(path, expected_schema=10)
+        verify(path, expected_schema=11)
 
 
 def test_backup_verification_rejects_mismatched_or_invalid_sha256(tmp_path):
@@ -107,7 +107,7 @@ def test_backup_verification_handles_reserved_uri_characters(tmp_path):
     path = tmp_path / "backup?2026#good.sqlite3"
     _backup(path)
 
-    report = verify(path, expected_schema=10)
+    report = verify(path, expected_schema=11)
 
     assert report["integrity"] == "ok"
     counts = report["counts"]
