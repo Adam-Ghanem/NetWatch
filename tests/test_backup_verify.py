@@ -32,7 +32,7 @@ def test_backup_verification_is_read_only_and_checks_schema(tmp_path):
 
     assert report["integrity"] == "ok"
     assert report["foreign_key_violations"] == 0
-    assert report["schema_version"] == 10
+    assert report["schema_version"] == 11
     assert report["sha256"] == expected_hash
     assert report["bytes"] == len(original)
     counts = report["counts"]
@@ -60,11 +60,11 @@ def test_backup_verification_rejects_empty_or_wrong_schema(tmp_path):
 def test_backup_verification_rejects_incomplete_schema(tmp_path):
     path = tmp_path / "incomplete.sqlite3"
     with sqlite3.connect(path) as connection:
-        connection.execute("PRAGMA user_version = 10")
+        connection.execute("PRAGMA user_version = 11")
         connection.execute("CREATE TABLE assets (id INTEGER PRIMARY KEY)")
 
     with pytest.raises(ValueError, match="Missing required NetWatch tables"):
-        verify(path, expected_schema=10)
+        verify(path, expected_schema=11)
 
 
 def test_backup_verification_requires_current_schema_by_default(tmp_path):
