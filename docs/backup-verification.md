@@ -7,7 +7,7 @@ can download a consistent snapshot. The verifier below works **offline** and
 ## What the verifier checks
 
 - SQLite page integrity (PRAGMA integrity_check)
-- A positive NetWatch schema version and an optional exact expected version
+- The exact expected NetWatch schema version (11 by default; older snapshots must be explicitly selected for a deliberate compatibility check)
 - Presence of critical tables: assets, scan_runs, network_observations,
   audit_log, operation_alerts, and service_findings
 - SQLite foreign-key consistency (PRAGMA foreign_key_check)
@@ -25,8 +25,7 @@ First download a **snapshot** through the Admin dashboard. Do not point this
 tool at a live database file or copy a running SQLite database with a normal
 filesystem copy; WAL state may be incomplete.
 
-The examples below use the current runtime schema version **11**. Keep both
-examples aligned with inventory_store.py when a future migration changes it.
+The verifier requires the current runtime schema version **11 by default**, including when `--expected-schema` is omitted. Keep `DEFAULT_EXPECTED_SCHEMA` in the verifier and these examples aligned with `inventory_store.py` when a future migration changes it. An older snapshot must be selected explicitly with `--expected-schema`; do not use that override as evidence that it is ready for the current application.
 
 ~~~bash
 python scripts/verify_sqlite_backup.py --expected-schema 11 backup.sqlite3
