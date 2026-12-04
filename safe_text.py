@@ -5,11 +5,7 @@ import html
 
 def clean_text(value: object, max_length: int = 300) -> str:
     """Escape untrusted display text and bound the final HTML-safe output."""
-    if (
-        isinstance(max_length, bool)
-        or not isinstance(max_length, int)
-        or max_length < 3
-    ):
+    if isinstance(max_length, bool) or not isinstance(max_length, int) or max_length < 3:
         raise ValueError("max_length must be an integer of at least 3")
 
     text = str(value)
