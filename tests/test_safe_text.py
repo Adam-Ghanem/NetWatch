@@ -1,5 +1,6 @@
 import pytest
 
+import safe_text
 from safe_text import clean_text
 
 
@@ -37,3 +38,20 @@ def test_clean_text_rejects_invalid_output_bounds(max_length):
 
 def test_clean_text_preserves_values_that_fit_exactly():
     assert clean_text("plain", max_length=5) == "plain"
+
+
+def test_clean_text_stops_escaping_after_output_limit(monkeypatch):
+    original_escape = safe_text.html.escape
+    escaped_characters = []
+
+    def tracked_escape(value, quote=True):
+        escaped_characters.append(value)
+        return original_escape(value, quote=quote)
+
+    monkeypatch.setattr(safe_text.html, "escape", tracked_escape)
+
+    cleaned = clean_text("&" * 10000, max_length=12)
+
+    assert cleaned == "&amp;..."
+    assert len(cleaned) <= 12
+    assert len(escaped_characters) == 3
