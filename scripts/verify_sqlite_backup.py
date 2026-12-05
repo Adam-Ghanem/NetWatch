@@ -54,6 +54,8 @@ def verify(
     """Verify a *stopped, standalone* SQLite snapshot without changing it."""
     if not path.is_file() or path.stat().st_size == 0:
         raise ValueError("Backup file is missing or empty.")
+    if type(expected_schema) is not int:
+        raise ValueError("Expected schema must be an integer.")
     if expected_schema < 1:
         raise ValueError("Expected schema must be a positive integer.")
 
