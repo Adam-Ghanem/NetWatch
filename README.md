@@ -30,22 +30,47 @@ NetWatch is a self-hosted network visibility platform for authorized networks.
 - Evidence & history
 - Optional AI investigation with your own API key
 
-## Screenshots
+## Product walkthrough
 
-Actual Chromium browser screenshots of the NetWatch frontend, captured at 1600 px with isolated synthetic API fixtures. No live network scan or real customer data is shown.
+Explore NetWatch's evidence-driven workflow: understand the network, inspect service exposure, and prioritize follow-up actions.
 
 <p align="center">
-  <img src="docs/screenshots/overview.png" alt="NetWatch overview dashboard" width="96%">
+  <a href="#01--network-overview">Overview</a> &nbsp;·&nbsp;
+  <a href="#02--service-exposure">Port Audit</a> &nbsp;·&nbsp;
+  <a href="#03--risk-intelligence">Risk Advisor</a>
 </p>
 
-<p align="center"><strong>Overview</strong></p>
+### 01 · Network Overview
 
-<table align="center">
-<tr>
-<td width="50%" align="center"><img src="docs/screenshots/risk-advisor.png" alt="NetWatch risk advisor" width="100%"><br><strong>Risk Advisor</strong></td>
-<td width="50%" align="center"><img src="docs/screenshots/port-audit.png" alt="NetWatch port audit" width="100%"><br><strong>Port Audit</strong></td>
-</tr>
-</table>
+**A single workspace for network posture and recent activity.** Review saved assets, observed open services, exposure distribution, recent checks, and inventory changes.
+
+<p align="center">
+  <a href="docs/screenshots/overview.png"><img src="docs/screenshots/overview.png" alt="NetWatch Overview: asset metrics, highest exposure score, activity trend, exposure distribution, and recent evidence tables" width="100%"></a>
+</p>
+
+<p align="center"><sub>Asset visibility · Exposure prioritization · Change detection</sub></p>
+
+### 02 · Service Exposure
+
+**Inspect authorized devices without confusing observed exposure with confirmed vulnerabilities.** Review TCP service states, detection evidence, confidence, and recommended follow-up.
+
+<p align="center">
+  <a href="docs/screenshots/port-audit.png"><img src="docs/screenshots/port-audit.png" alt="NetWatch Port Audit: authorized device audit form, exposure metrics and service evidence table" width="100%"></a>
+</p>
+
+<p align="center"><sub>Authorization-first checks · Service evidence · Risk context</sub></p>
+
+### 03 · Risk Intelligence
+
+**Turn available evidence into reviewable priorities.** Inspect the deterministic local advisor, suggested next steps, confidence, and optional server-side intelligence controls.
+
+<p align="center">
+  <a href="docs/screenshots/risk-advisor.png"><img src="docs/screenshots/risk-advisor.png" alt="NetWatch Risk Advisor: local analysis, evidence confidence, recommended actions, and optional intelligence controls" width="100%"></a>
+</p>
+
+<p align="center"><sub>Explainable analysis · Evidence confidence · Human review</sub></p>
+
+> All three images are actual Chromium captures of the NetWatch frontend at 1600 px, using isolated synthetic API fixtures. Click any image to inspect it at full size. No live network scans or real customer data are shown. See [capture methodology](docs/screenshots/README.md).
 
 ## AI
 
