@@ -25,7 +25,16 @@ First download a **snapshot** through the Admin dashboard. Do not point this
 tool at a live database file or copy a running SQLite database with a normal
 filesystem copy; WAL state may be incomplete.
 
-The verifier requires the current runtime schema version **11 by default**, including when `--expected-schema` is omitted. The Python API also requires `expected_schema` to be an actual integer; booleans, floats, and numeric strings are rejected rather than coerced. Keep `DEFAULT_EXPECTED_SCHEMA` in the verifier and these examples aligned with `inventory_store.py` when a future migration changes it. An older snapshot must be selected explicitly with `--expected-schema`; do not use that override as evidence that it is ready for the current application.
+The verifier requires the current runtime schema version **11 by default**,
+including when `--expected-schema` is omitted. The Python API requires
+`expected_schema` to be an actual integer and `expected_sha256` to be either
+`None` or a string containing exactly 64 hexadecimal characters. Booleans,
+numbers, lists, and other non-string digest values are rejected rather than
+coerced or allowed to fail with an incidental Python exception. Keep
+`DEFAULT_EXPECTED_SCHEMA` in the verifier and these examples aligned with
+`inventory_store.py` when a future migration changes it. An older snapshot
+must be selected explicitly with `--expected-schema`; do not use that override
+as evidence that it is ready for the current application.
 
 ~~~bash
 python scripts/verify_sqlite_backup.py --expected-schema 11 backup.sqlite3
@@ -36,9 +45,9 @@ transferring the backup, verify the destination against the digest from a
 separately authenticated channel:
 
 ~~~bash
-python scripts/verify_sqlite_backup.py \
-  --expected-schema 11 \
-  --expected-sha256 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef \
+python scripts/verify_sqlite_backup.py \\
+  --expected-schema 11 \\
+  --expected-sha256 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef \\
   backup.sqlite3
 ~~~
 
