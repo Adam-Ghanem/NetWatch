@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   capture:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
@@ -39,7 +39,7 @@ jobs:
   publish:
     if: github.ref == 'refs/heads/ui/netwatch-command-center-refresh'
     needs: capture
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
