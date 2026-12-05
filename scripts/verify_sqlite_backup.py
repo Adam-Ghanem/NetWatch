@@ -37,6 +37,8 @@ def _file_sha256(path: Path) -> str:
 def _expected_digest(value: str | None) -> str | None:
     if value is None:
         return None
+    if not isinstance(value, str):
+        raise ValueError("Expected SHA-256 must be a string.")
     normalized = value.strip().lower()
     if len(normalized) != 64 or any(char not in "0123456789abcdef" for char in normalized):
         raise ValueError("Expected SHA-256 must be exactly 64 hexadecimal characters.")
