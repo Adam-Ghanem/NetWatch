@@ -1,0 +1,79 @@
+name: NetWatch browser screenshots
+
+on:
+  push:
+    branches: [ui/netwatch-command-center-refresh]
+    paths:
+      - "frontend/**"
+      - "scripts/capture_readme_screenshots.py"
+      - ".github/workflows/browser-screenshots.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: netwatch-readme-captures
+  cancel-in-progress: true
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: python -m pip install playwright==1.51.0
+      - run: python -m playwright install --with-deps chromium
+      - run: python scripts/capture_readme_screenshots.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: netwatch-browser-screenshots
+          path: docs/screenshots/*.png
+          if-no-files-found: error
+
+  publish:
+    if: github.ref == 'refs/heads/ui/netwatch-command-center-refresh'
+    needs: capture
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ui/netwatch-command-center-refresh
+      - uses: actions/download-artifact@v4
+        with:
+          name: netwatch-browser-screenshots
+          path: docs/screenshots
+      - name: Publish actual browser captures to review branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          for image in overview port-audit risk-advisor; do
+            test -s "docs/screenshots/$image.png"
+          done
+          python - <<'PY'
+          from pathlib import Path
+          p = Path("README.md")
+          s = p.read_text()
+          s = s.replace("## Command Center previews", "## Screenshots")
+          s = s.replace(
+              "The following illustrative product previews use synthetic sample data to show the refreshed graphite-and-slate interface. They are not live browser captures or measured scan results.",
+              "Actual Chromium browser screenshots of the NetWatch frontend, captured at 1600 px with isolated synthetic API fixtures. No live network scan or real customer data is shown."
+          )
+          for name in ("overview", "port-audit", "risk-advisor"):
+              s = s.replace(f"docs/screenshots/{name}.svg", f"docs/screenshots/{name}.png")
+          p.write_text(s)
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md docs/screenshots/overview.png docs/screenshots/port-audit.png docs/screenshots/risk-advisor.png
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Capture real NetWatch browser screenshots with synthetic fixtures"
+          git push origin HEAD:refs/heads/ui/netwatch-command-center-refresh
