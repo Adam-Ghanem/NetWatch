@@ -14,10 +14,11 @@ can download a consistent snapshot. The verifier below works **offline** and
 - Row counts for those tables
 - SHA-256 fingerprint; optionally match a digest supplied through a separately
   trusted channel
-- Whether the file changed during verification (size and modification time)
+- File identity, device, size, modification time, and change time remain stable during verification
 
 A missing required table, broken reference, failed integrity check, unexpected
-version, or mismatched digest returns a nonzero process exit code.
+version, mismatched digest, or any observed file replacement/modification
+returns a nonzero process exit code.
 
 ## Run it
 
