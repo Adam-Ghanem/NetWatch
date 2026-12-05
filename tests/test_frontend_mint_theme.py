@@ -1,6 +1,7 @@
 """Guards for NetWatch's mint light theme and dark-mode fallback."""
 
 from pathlib import Path
+import re
 
 FRONTEND = Path("frontend")
 
@@ -48,3 +49,16 @@ def test_command_center_refresh_is_local_and_preserves_existing_themes() -> None
     assert "Command Center" in tls
     for stylesheet in (light, dark, tls):
         assert "@import" not in stylesheet
+
+
+def test_browser_screenshot_workflow_pins_actions_and_scopes_write_access() -> None:
+    workflow = Path(".github/workflows/browser-screenshots.yml").read_text(encoding="utf-8")
+    action_refs = re.findall(r"uses:\s+[^@\s]+@([^\s]+)", workflow)
+    assert len(action_refs) == 4
+    assert all(re.fullmatch(r"[0-9a-f]{40}", ref) for ref in action_refs)
+    assert "permissions:\n  contents: read" in workflow
+    capture = workflow.split("  publish:", 1)[0]
+    publish = workflow.split("  publish:", 1)[1]
+    assert "contents: read" in capture
+    assert "contents: write" not in capture
+    assert "contents: write" in publish
