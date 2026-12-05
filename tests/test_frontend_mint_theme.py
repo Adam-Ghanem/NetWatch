@@ -1,7 +1,7 @@
 """Guards for NetWatch's mint light theme and dark-mode fallback."""
 
-from pathlib import Path
 import re
+from pathlib import Path
 
 FRONTEND = Path("frontend")
 
