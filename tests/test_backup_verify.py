@@ -121,3 +121,15 @@ def test_backup_verification_rejects_non_sqlite_data(tmp_path):
 
     with pytest.raises(sqlite3.DatabaseError):
         verify(path)
+
+
+@pytest.mark.parametrize("expected_schema", [True, False, 11.0, "11"])
+def test_backup_verification_rejects_non_integer_schema_expectations(
+    tmp_path, expected_schema
+):
+    path = tmp_path / "backup.sqlite3"
+    _backup(path)
+
+    with pytest.raises(ValueError, match="Expected schema must be an integer"):
+        verify(path, expected_schema=expected_schema)
+
