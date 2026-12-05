@@ -30,7 +30,9 @@ NetWatch is a self-hosted network visibility platform for authorized networks.
 - Evidence & history
 - Optional AI investigation with your own API key
 
-## Screenshots
+## Command Center previews
+
+The following illustrative product previews use synthetic sample data to show the refreshed graphite-and-slate interface. They are not live browser captures or measured scan results.
 
 <p align="center">
   <img src="docs/screenshots/overview.svg" alt="NetWatch overview dashboard" width="96%">

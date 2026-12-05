@@ -1,6 +1,6 @@
 # NetWatch visual assets
 
-The SVG files in this directory are product previews rendered with sample data. They document the current dashboard direction without exposing real network identifiers.
+The Command Center SVGs are illustrative product previews with synthetic sample data, not live browser screenshots or measured scan results. They document the graphite navigation, neutral workspace, emerald default accent and evidence-first layout without exposing real network identifiers.
 
 For release screenshots or recordings:
 

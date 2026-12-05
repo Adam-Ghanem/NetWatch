@@ -34,3 +34,17 @@ def test_mint_theme_preserves_data_and_protected_access() -> None:
     assert "max-width: 460px" in css
     assert "prefers-reduced-motion" in css
     assert "return accents.includes(saved) ? saved : 'emerald'" in accent_js
+
+
+def test_command_center_refresh_is_local_and_preserves_existing_themes() -> None:
+    light = (FRONTEND / "mint-light.css").read_text(encoding="utf-8")
+    dark = (FRONTEND / "soc-refresh.css").read_text(encoding="utf-8")
+    tls = (FRONTEND / "tls-investigator.css").read_text(encoding="utf-8")
+    assert "Command Center" in light and "Command Center" in dark
+    assert 'data-theme="light"' in light and 'data-theme="dark"' in dark
+    assert "--page: #f4f6f9" in light and "--page: #0c1420" in dark
+    assert ".nav-item:focus-visible" in light
+    assert "var(--nw-accent-bright)" in light
+    assert "Command Center" in tls
+    for stylesheet in (light, dark, tls):
+        assert "@import" not in stylesheet
