@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import sqlite3
 
 import pytest
 
+import scripts.verify_sqlite_backup as backup_verifier
 from scripts.verify_sqlite_backup import TABLES, verify
 
 
@@ -112,6 +114,38 @@ def test_backup_verification_rejects_non_string_sha256_expectations(
 
     with pytest.raises(ValueError, match="Expected SHA-256 must be a string"):
         verify(path, expected_sha256=expected_sha256)
+
+
+def test_backup_verification_rejects_path_replacement_during_hash(tmp_path, monkeypatch):
+    path = tmp_path / "backup.sqlite3"
+    replacement = tmp_path / "replacement.sqlite3"
+    _backup(path)
+    _backup(replacement)
+    with sqlite3.connect(replacement) as connection:
+        connection.execute("UPDATE assets SET id = 2")
+
+    original_stat = path.stat()
+    assert replacement.stat().st_size == original_stat.st_size
+    expected_hash = hashlib.sha256(path.read_bytes()).hexdigest()
+    original_hash_file = backup_verifier._file_sha256
+
+    def replace_after_hash(candidate):
+        digest = original_hash_file(candidate)
+        os.utime(
+            replacement,
+            ns=(original_stat.st_atime_ns, original_stat.st_mtime_ns),
+        )
+        os.replace(replacement, path)
+        os.utime(
+            path,
+            ns=(original_stat.st_atime_ns, original_stat.st_mtime_ns),
+        )
+        return digest
+
+    monkeypatch.setattr(backup_verifier, "_file_sha256", replace_after_hash)
+
+    with pytest.raises(ValueError, match="changed during verification"):
+        verify(path, expected_sha256=expected_hash)
 
 
 def test_backup_verification_handles_reserved_uri_characters(tmp_path):
