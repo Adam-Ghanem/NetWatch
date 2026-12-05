@@ -45,9 +45,9 @@ transferring the backup, verify the destination against the digest from a
 separately authenticated channel:
 
 ~~~bash
-python scripts/verify_sqlite_backup.py \\
-  --expected-schema 11 \\
-  --expected-sha256 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef \\
+python scripts/verify_sqlite_backup.py \
+  --expected-schema 11 \
+  --expected-sha256 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef \
   backup.sqlite3
 ~~~
 
