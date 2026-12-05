@@ -54,7 +54,7 @@ def test_command_center_refresh_is_local_and_preserves_existing_themes() -> None
 def test_browser_screenshot_workflow_pins_actions_and_scopes_write_access() -> None:
     workflow = Path(".github/workflows/browser-screenshots.yml").read_text(encoding="utf-8")
     action_refs = re.findall(r"uses:\s+[^@\s]+@([^\s]+)", workflow)
-    assert len(action_refs) == 4
+    assert len(action_refs) == 5
     assert all(re.fullmatch(r"[0-9a-f]{40}", ref) for ref in action_refs)
     assert "permissions:\n  contents: read" in workflow
     capture = workflow.split("  publish:", 1)[0]
