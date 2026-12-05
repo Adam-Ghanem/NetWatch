@@ -5,7 +5,7 @@ on:
     branches: [ui/netwatch-command-center-refresh]
     paths:
       - "frontend/**"
-      - "scripts/capture_readme_screenshots.py"
+      - ".github/scripts/capture_readme_screenshots.py.txt"
       - ".github/workflows/browser-screenshots.yml"
   workflow_dispatch:
 
@@ -29,7 +29,7 @@ jobs:
           python-version: "3.12"
       - run: python -m pip install playwright==1.51.0
       - run: python -m playwright install --with-deps chromium
-      - run: python scripts/capture_readme_screenshots.py
+      - run: python .github/scripts/capture_readme_screenshots.py.txt
       - uses: actions/upload-artifact@v4
         with:
           name: netwatch-browser-screenshots

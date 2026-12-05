@@ -15,7 +15,7 @@ from urllib.parse import urlsplit
 def main() -> None:
     from playwright.sync_api import expect, sync_playwright
 
-    root = Path(__file__).resolve().parents[1]
+    root = Path(__file__).resolve().parents[2]
     output = root / "docs" / "screenshots"
     now = datetime.now(timezone.utc)
     assets = [
@@ -160,7 +160,7 @@ def main() -> None:
             expect(page.locator("#connect-overlay")).to_be_hidden()
             expect(page.locator("#metric-assets")).to_have_text("24")
             expect(page.locator("#overview-history table")).to_be_visible()
-            expect(page.locator("#toast")).to_be_hidden(timeout=15000)
+            page.wait_for_function("!document.querySelector('#toast').classList.contains('show')")
             page.screenshot(path=output / "overview.png", full_page=True, animations="disabled")
 
             page.locator('#nav [data-view="ports"]').click()
