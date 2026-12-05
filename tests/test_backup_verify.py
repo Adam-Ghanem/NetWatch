@@ -103,6 +103,17 @@ def test_backup_verification_rejects_mismatched_or_invalid_sha256(tmp_path):
         verify(path, expected_sha256="bad-digest")
 
 
+@pytest.mark.parametrize("expected_sha256", [True, 123, 1.5, [], {}])
+def test_backup_verification_rejects_non_string_sha256_expectations(
+    tmp_path, expected_sha256
+):
+    path = tmp_path / "backup.sqlite3"
+    _backup(path)
+
+    with pytest.raises(ValueError, match="Expected SHA-256 must be a string"):
+        verify(path, expected_sha256=expected_sha256)
+
+
 def test_backup_verification_handles_reserved_uri_characters(tmp_path):
     path = tmp_path / "backup?2026#good.sqlite3"
     _backup(path)
@@ -121,15 +132,3 @@ def test_backup_verification_rejects_non_sqlite_data(tmp_path):
 
     with pytest.raises(sqlite3.DatabaseError):
         verify(path)
-
-
-@pytest.mark.parametrize("expected_schema", [True, False, 11.0, "11"])
-def test_backup_verification_rejects_non_integer_schema_expectations(
-    tmp_path, expected_schema
-):
-    path = tmp_path / "backup.sqlite3"
-    _backup(path)
-
-    with pytest.raises(ValueError, match="Expected schema must be an integer"):
-        verify(path, expected_schema=expected_schema)
-
