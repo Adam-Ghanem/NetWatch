@@ -30,20 +30,20 @@ NetWatch is a self-hosted network visibility platform for authorized networks.
 - Evidence & history
 - Optional AI investigation with your own API key
 
-## Command Center previews
+## Screenshots
 
-The following illustrative product previews use synthetic sample data to show the refreshed graphite-and-slate interface. They are not live browser captures or measured scan results.
+Actual Chromium browser screenshots of the NetWatch frontend, captured at 1600 px with isolated synthetic API fixtures. No live network scan or real customer data is shown.
 
 <p align="center">
-  <img src="docs/screenshots/overview.svg" alt="NetWatch overview dashboard" width="96%">
+  <img src="docs/screenshots/overview.png" alt="NetWatch overview dashboard" width="96%">
 </p>
 
 <p align="center"><strong>Overview</strong></p>
 
 <table align="center">
 <tr>
-<td width="50%" align="center"><img src="docs/screenshots/risk-advisor.svg" alt="NetWatch risk advisor" width="100%"><br><strong>Risk Advisor</strong></td>
-<td width="50%" align="center"><img src="docs/screenshots/port-audit.svg" alt="NetWatch port audit" width="100%"><br><strong>Port Audit</strong></td>
+<td width="50%" align="center"><img src="docs/screenshots/risk-advisor.png" alt="NetWatch risk advisor" width="100%"><br><strong>Risk Advisor</strong></td>
+<td width="50%" align="center"><img src="docs/screenshots/port-audit.png" alt="NetWatch port audit" width="100%"><br><strong>Port Audit</strong></td>
 </tr>
 </table>
 
