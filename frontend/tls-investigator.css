@@ -121,3 +121,18 @@ tbody tr:hover { background: #f8fcf9; }
 .download-format select { width: auto; min-width: 108px; }
 .export-privacy { margin: -8px 0 20px; color: #59776e; font-size: .81rem; }
 #export:disabled { opacity: .65; cursor: wait; }
+
+/* Match the Command Center's light evidence-workspace surfaces. */
+:root { color: #14243a; background: #f4f6f9; }
+body { background: #f4f6f9; }
+.brand-mark { background: #111d2e; box-shadow: none; }
+.muted { color: #536579; }
+.privacy { background: #f0f7f4; border-color: #cddfd7; }
+.connection, .panel, .metric {
+  border-color: #dfe5ec; border-radius: 12px; box-shadow: 0 2px 8px #0f20340b;
+}
+.metric { background: #fff; }
+.metric strong { font-variant-numeric: tabular-nums; }
+input, select { background: #fff; border-color: #c8d3df; color: #14243a; }
+button { background: #fff; border-color: #c8d3df; }
+button.primary, #save-key { background: #007b51; border-color: #007b51; color: #fff; }

@@ -1,13 +1,25 @@
-# NetWatch visual assets
+# NetWatch product screenshots
 
-The SVG files in this directory are product previews rendered with sample data. They document the current dashboard direction without exposing real network identifiers.
+The README showcases real Chromium browser screenshots captured at a 1600 × 1050 viewport with full-page capture enabled. The application renders its actual HTML, CSS and JavaScript against isolated synthetic API responses. These are not generated illustrations, production measurements, or live network scans.
 
-For release screenshots or recordings:
+| Image | Workspace |
+| --- | --- |
+| [overview.png](overview.png) | Network posture, activity and change evidence |
+| [port-audit.png](port-audit.png) | Authorized service exposure review |
+| [risk-advisor.png](risk-advisor.png) | Local risk assessment and optional intelligence |
 
-1. Start NetWatch locally with a disposable test database.
-2. Use private RFC1918 sample addresses only.
-3. Remove hostnames, usernames, employer names, school names, and real asset details.
-4. Capture Overview, Port audit, and Risk advisor at 1440 px or wider.
-5. Keep demo recordings under 20 seconds and show the authorization confirmation before a scan.
+## Reproduce
+
+From the repository root, in an isolated Python environment:
+
+```sh
+python -m pip install playwright==1.51.0
+python -m playwright install chromium
+python .github/scripts/capture_readme_screenshots.py.txt
+```
+
+The capture harness serves the frontend on loopback, intercepts API requests using synthetic fixtures, and checks the expected UI state before taking screenshots. It does not run network scans or use real credentials.
+
+The browser screenshot workflow also records the PNGs as an Actions artifact. The older SVG files are retained as historical illustrative previews, not used in the current README.
 
 Never commit screenshots containing real customer, employer, school, or home-network information.

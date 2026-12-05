@@ -230,3 +230,35 @@ input:not([type="checkbox"]), select, textarea { border-radius: 10px; }
   .top-actions { order: 2; width: 100%; flex: 1 1 100%; justify-content: flex-end; }
   .top-actions .role-badge { display: inline-flex; margin-right: auto; }
 }
+
+/* Command Center dark surface hierarchy: flat, quiet, evidence-first. */
+:root[data-theme="dark"] {
+  --page: #0c1420;
+  --surface: #152235;
+  --surface-soft: #1a293d;
+  --ink: #dce5f0;
+  --ink-strong: #f3f6fa;
+  --muted: #aab9cc;
+  --line: #304158;
+  --glass-line: #304158;
+  --shadow-sm: none;
+}
+:root[data-theme="dark"] body { background: var(--page); }
+:root[data-theme="dark"] .sidebar { background: #111d2e; box-shadow: none; border-color: var(--line); }
+:root[data-theme="dark"] .topbar { background: #111d2e; box-shadow: none; }
+:root[data-theme="dark"] .panel,
+:root[data-theme="dark"] .accent-panel,
+:root[data-theme="dark"] .intelligence-panel {
+  background: var(--surface); border-color: var(--line); border-radius: 12px;
+  box-shadow: none; backdrop-filter: none;
+}
+:root[data-theme="dark"] .metric { background: #1a293d; border-color: var(--line); border-radius: 10px; box-shadow: none; }
+:root[data-theme="dark"] .metric strong { font-variant-numeric: tabular-nums; }
+:root[data-theme="dark"] .soc-toolbar {
+  background: var(--surface); border: 1px solid var(--line);
+  border-left: 4px solid var(--nw-accent); box-shadow: none;
+}
+:root[data-theme="dark"] .soc-toolbar::before { display: none; }
+:root[data-theme="dark"] .scan-actions { background: transparent; border: 0; box-shadow: none; }
+:root[data-theme="dark"] .table-wrap { background: #101c2b; border-color: var(--line); box-shadow: none; }
+:root[data-theme="dark"] .nav-item.active { box-shadow: none; }
