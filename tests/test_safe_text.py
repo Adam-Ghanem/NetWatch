@@ -40,6 +40,23 @@ def test_clean_text_preserves_values_that_fit_exactly():
     assert clean_text("plain", max_length=5) == "plain"
 
 
+@pytest.mark.parametrize(
+    ("value", "max_length", "expected"),
+    [
+        ("&", 5, "&amp;"),
+        ("&a", 6, "&amp;a"),
+        ("&a", 5, "..."),
+    ],
+)
+def test_clean_text_handles_exact_escaped_output_boundaries(
+    value, max_length, expected
+):
+    cleaned = clean_text(value, max_length=max_length)
+
+    assert cleaned == expected
+    assert len(cleaned) <= max_length
+
+
 def test_clean_text_stops_escaping_after_output_limit(monkeypatch):
     original_escape = safe_text.html.escape
     escaped_characters = []
